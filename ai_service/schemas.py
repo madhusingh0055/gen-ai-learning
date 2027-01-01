@@ -207,3 +207,76 @@ class LangChainAgentResponse(BaseModel):
     execution_time_ms: float
     status: Literal["completed", "max_model_calls_reached", "max_tool_calls_reached"]
     total_tokens: Optional[int] = None
+
+
+class EmbeddingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, examples=["I was charged twice."])
+
+
+class EmbeddingResponse(BaseModel):
+    dimensions: int
+    magnitude: float
+    embedding: list[float]
+
+
+class SimilarityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text1: str = Field(min_length=1, examples=["I forgot my password."])
+    text2: str = Field(min_length=1, examples=["How can I reset my login credentials?"])
+
+
+class SimilarityResponse(BaseModel):
+    dimensions: int
+    cosine_similarity: float
+    euclidean_distance: float
+    dot_product: float
+
+
+class SearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["My money was deducted twice."])
+    top_k: int = Field(default=3, ge=1, le=30)
+    metric: Literal["cosine", "dot", "euclidean"] = "cosine"
+
+
+class SemanticSearchResult(BaseModel):
+    rank: int
+    id: str
+    category: str
+    title: str
+    content: str
+    score: float
+    metric: Literal["cosine", "dot", "euclidean"]
+
+
+class KeywordSearchResult(BaseModel):
+    rank: int
+    id: str
+    category: str
+    title: str
+    content: str
+    overlap_count: int
+    score: float
+
+
+class SemanticSearchResponse(BaseModel):
+    query: str
+    metric: Literal["cosine", "dot", "euclidean"]
+    results: list[SemanticSearchResult]
+
+
+class KeywordSearchResponse(BaseModel):
+    query: str
+    results: list[KeywordSearchResult]
+
+
+class CompareSearchResponse(BaseModel):
+    query: str
+    metric: Literal["cosine", "dot", "euclidean"]
+    top_k: int
+    keyword_results: list[KeywordSearchResult]
+    semantic_results: list[SemanticSearchResult]

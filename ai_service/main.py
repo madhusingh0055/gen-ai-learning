@@ -23,6 +23,14 @@ from langchain_service.workflows import (
 )
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
+from rag_service.embeddings import embed_text
+from rag_service.semantic_search import compare_search, keyword_search, semantic_search
+from rag_service.similarity import (
+    cosine_similarity,
+    dot_product,
+    euclidean_distance,
+    vector_magnitude,
+)
 from schemas import (
     AgentRequest,
     AgentResponse,
@@ -30,7 +38,11 @@ from schemas import (
     BenchmarkResponse,
     ClassificationResult,
     ClassifyRequest,
+    CompareSearchResponse,
     ComplaintAnalysisResponse,
+    EmbeddingRequest,
+    EmbeddingResponse,
+    KeywordSearchResponse,
     LangChainAgentResponse,
     LangChainBatchRequest,
     LangChainBatchResponse,
@@ -39,6 +51,10 @@ from schemas import (
     LangChainToolsResponse,
     ParallelAnalysisResponse,
     RouteResponse,
+    SearchRequest,
+    SemanticSearchResponse,
+    SimilarityRequest,
+    SimilarityResponse,
     ToolChatRequest,
     ToolChatResponse,
     ToolUsed,
@@ -412,3 +428,96 @@ def langchain_agent(payload: LangChainMessageRequest) -> LangChainAgentResponse:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return LangChainAgentResponse(**result)
+
+
+@app.post("/embeddings", response_model=EmbeddingResponse, tags=["Embeddings & Search"])
+def create_embedding(payload: EmbeddingRequest) -> EmbeddingResponse:
+    """Generate an embedding vector via NVIDIA NIM and return dimensions/magnitude."""
+    clean_text = payload.text.strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="text cannot be empty.")
+
+    try:
+        vector = embed_text(clean_text, input_type="query")
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return EmbeddingResponse(
+        dimensions=len(vector),
+        magnitude=round(vector_magnitude(vector), 6),
+        embedding=vector,
+    )
+
+
+@app.post("/similarity", response_model=SimilarityResponse, tags=["Embeddings & Search"])
+def compute_similarity(payload: SimilarityRequest) -> SimilarityResponse:
+    """Embed two texts and compute cosine similarity, Euclidean distance, and dot product."""
+    t1 = payload.text1.strip()
+    t2 = payload.text2.strip()
+    if not t1 or not t2:
+        raise HTTPException(status_code=400, detail="text1 and text2 cannot be empty.")
+
+    try:
+        v1 = embed_text(t1, input_type="query")
+        v2 = embed_text(t2, input_type="query")
+        return SimilarityResponse(
+            dimensions=len(v1),
+            cosine_similarity=round(cosine_similarity(v1, v2), 6),
+            euclidean_distance=round(euclidean_distance(v1, v2), 6),
+            dot_product=round(dot_product(v1, v2), 6),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/semantic", response_model=SemanticSearchResponse, tags=["Embeddings & Search"])
+def search_semantic(payload: SearchRequest) -> SemanticSearchResponse:
+    """Perform brute-force semantic search over CloudDesk support documents."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        results = semantic_search(clean_query, top_k=payload.top_k, metric=payload.metric)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return SemanticSearchResponse(
+        query=clean_query,
+        metric=payload.metric,
+        results=results,
+    )
+
+
+@app.post("/search/keyword", response_model=KeywordSearchResponse, tags=["Embeddings & Search"])
+def search_keyword(payload: SearchRequest) -> KeywordSearchResponse:
+    """Perform simple word-overlap keyword search over CloudDesk support documents."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    results = keyword_search(clean_query, top_k=payload.top_k)
+    return KeywordSearchResponse(query=clean_query, results=results)
+
+
+@app.post("/search/compare", response_model=CompareSearchResponse, tags=["Embeddings & Search"])
+def search_compare(payload: SearchRequest) -> CompareSearchResponse:
+    """Compare keyword search and semantic search side by side for the same query."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        comparison = compare_search(clean_query, top_k=payload.top_k, metric=payload.metric)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return CompareSearchResponse(**comparison)

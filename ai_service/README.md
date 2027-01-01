@@ -25,6 +25,13 @@ ai_service/
 │   ├── agent.py
 │   ├── middleware.py
 │   └── examples.py
+├── rag_service/
+│   ├── __init__.py
+│   ├── embeddings.py
+│   ├── similarity.py
+│   ├── semantic_search.py
+│   ├── examples.py
+│   └── documents.json
 ├── config.py
 ├── .env
 ├── .env.example
@@ -42,6 +49,7 @@ NVIDIA_API_KEY=your_api_key
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL=your_supported_model_id
 BUSINESS_API_URL=http://127.0.0.1:8000
+NVIDIA_EMBEDDING_MODEL=your_supported_embedding_model
 ```
 
 ## Installation
@@ -102,6 +110,11 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /langchain/benchmark` — Benchmarks actual sequential vs. parallel execution latency
 - `POST /langchain/tools` — Demonstrates `ChatNVIDIA.bind_tools()` with manual tool execution and `ToolMessage`
 - `POST /langchain/agent` — Runs the modern LangChain `create_agent()` (built on LangGraph internally) with limit, retry, error, and deduplication middleware
+- `POST /embeddings` — Generates an embedding via NVIDIA NIM (`NVIDIA_EMBEDDING_MODEL`) and returns dimensions, magnitude, and vector
+- `POST /similarity` — Embeds two texts and returns cosine similarity, Euclidean distance, and dot product
+- `POST /search/semantic` — Brute-force semantic search over 30 CloudDesk docs (`cosine`, `dot`, or `euclidean`)
+- `POST /search/keyword` — Basic word-overlap keyword search over the same 30 docs
+- `POST /search/compare` — Side-by-side keyword vs. semantic search results
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -136,6 +149,21 @@ Run standalone LangChain concept examples:
 ```bash
 python -m langchain_service.examples          # offline concepts
 python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
+```
+
+### Sample `POST /search/compare` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/search/compare" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "My money was deducted twice.", "top_k": 3, "metric": "cosine"}'
+```
+
+Run standalone embedding & similarity demos:
+
+```bash
+python -m rag_service.examples          # offline math & edge cases
+python -m rag_service.examples --live   # live NVIDIA NIM experiments
 ```
 
 ### Sample `POST /langchain/agent` Request

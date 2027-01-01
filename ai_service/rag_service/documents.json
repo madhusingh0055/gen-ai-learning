@@ -1,0 +1,182 @@
+[
+  {
+    "id": "D001",
+    "category": "refund",
+    "title": "Duplicate payment policy",
+    "content": "Customers charged twice for the same billing period may request a full refund for the duplicate transaction."
+  },
+  {
+    "id": "D002",
+    "category": "refund",
+    "title": "Standard refund eligibility window",
+    "content": "Monthly subscription payments are eligible for a refund within 30 days of the original billing date."
+  },
+  {
+    "id": "D003",
+    "category": "refund",
+    "title": "Refund processing timeline",
+    "content": "Approved refunds are returned to the original payment method within 5 to 10 business days."
+  },
+  {
+    "id": "D004",
+    "category": "billing",
+    "title": "Duplicate charge detection",
+    "content": "If your bank statement shows two identical CloudDesk charges for one month, contact billing with both payment IDs."
+  },
+  {
+    "id": "D005",
+    "category": "billing",
+    "title": "Failed payment retries",
+    "content": "When a recurring subscription payment fails, CloudDesk automatically retries the card up to three times over seven days."
+  },
+  {
+    "id": "D006",
+    "category": "billing",
+    "title": "Updating payment method",
+    "content": "Customers can update their credit or debit card anytime from Billing Settings to resolve declined transactions."
+  },
+  {
+    "id": "D007",
+    "category": "billing",
+    "title": "Downloading monthly invoices",
+    "content": "PDF invoices and billing receipts for every completed payment are available under Billing History."
+  },
+  {
+    "id": "D008",
+    "category": "subscription",
+    "title": "Upgrading your subscription plan",
+    "content": "Customers can upgrade from Free or Basic to Pro or Enterprise at any time; prorated charges apply immediately."
+  },
+  {
+    "id": "D009",
+    "category": "subscription",
+    "title": "Downgrading subscription tiers",
+    "content": "Plan downgrades take effect at the start of the next billing cycle while retaining current features until then."
+  },
+  {
+    "id": "D010",
+    "category": "subscription",
+    "title": "Canceling a subscription",
+    "content": "To cancel your CloudDesk subscription, open Subscription Settings and select Cancel Plan before the renewal date."
+  },
+  {
+    "id": "D011",
+    "category": "subscription",
+    "title": "Reactivating a canceled account",
+    "content": "Inactive or canceled accounts can be reactivated within 90 days by selecting a plan and completing payment."
+  },
+  {
+    "id": "D012",
+    "category": "account",
+    "title": "Password reset",
+    "content": "Customers can reset their password using the Forgot Password link on the login page to receive a reset email."
+  },
+  {
+    "id": "D013",
+    "category": "account",
+    "title": "Account recovery without email access",
+    "content": "If you cannot access your registered email address, submit an identity verification request to recover your account."
+  },
+  {
+    "id": "D014",
+    "category": "account",
+    "title": "Changing account email address",
+    "content": "Account owners can update their primary email address under Profile Settings after confirming the new email."
+  },
+  {
+    "id": "D015",
+    "category": "account",
+    "title": "Deleting an account permanently",
+    "content": "Permanent account deletion removes all workspace data after a 14-day grace period and cannot be undone afterward."
+  },
+  {
+    "id": "D016",
+    "category": "technical",
+    "title": "Desktop application crashes",
+    "content": "If the CloudDesk desktop app keeps crashing or closing unexpectedly, update to the latest version and clear local cache."
+  },
+  {
+    "id": "D017",
+    "category": "technical",
+    "title": "Login page errors",
+    "content": "When sign-in fails repeatedly, clear browser cookies, disable conflicting extensions, or try an incognito window."
+  },
+  {
+    "id": "D018",
+    "category": "technical",
+    "title": "Account locked after failed logins",
+    "content": "Accounts are temporarily locked for 15 minutes after five consecutive failed login attempts for protection."
+  },
+  {
+    "id": "D019",
+    "category": "technical",
+    "title": "Slow loading and high latency",
+    "content": "If dashboards load slowly, check your internet connection and verify CloudDesk service health on the status page."
+  },
+  {
+    "id": "D020",
+    "category": "technical",
+    "title": "Mobile app sync issues",
+    "content": "Pull down to force a manual sync or sign out and back in if tickets are not refreshing on the CloudDesk mobile app."
+  },
+  {
+    "id": "D021",
+    "category": "features",
+    "title": "CloudDesk product overview",
+    "content": "CloudDesk provides shared inboxes, ticket routing, billing tracking, SLA monitoring, and customer analytics dashboards."
+  },
+  {
+    "id": "D022",
+    "category": "features",
+    "title": "Pro plan features",
+    "content": "The Pro plan includes unlimited support tickets, custom automation rules, reporting exports, and priority email support."
+  },
+  {
+    "id": "D023",
+    "category": "features",
+    "title": "Enterprise plan features",
+    "content": "Enterprise includes SSO login, dedicated account management, custom audit logs, and guaranteed 99.9% uptime SLAs."
+  },
+  {
+    "id": "D024",
+    "category": "features",
+    "title": "Exporting support data",
+    "content": "Admins can export tickets, customers, and payment logs as CSV or JSON files from the Data Export panel."
+  },
+  {
+    "id": "D025",
+    "category": "security",
+    "title": "Two-factor authentication setup",
+    "content": "Enable two-factor authentication (2FA) under Security Settings using an authenticator app to protect your account."
+  },
+  {
+    "id": "D026",
+    "category": "security",
+    "title": "Suspicious login or unauthorized access",
+    "content": "If someone accessed your account without permission, change your password immediately, revoke active sessions, and contact security."
+  },
+  {
+    "id": "D027",
+    "category": "security",
+    "title": "API key management best practices",
+    "content": "Rotate API keys regularly, store them in environment variables, and never expose secret keys in client-side code or Git."
+  },
+  {
+    "id": "D028",
+    "category": "support",
+    "title": "Contacting customer support",
+    "content": "You can reach CloudDesk support through the in-app ticket form or by emailing support@clouddesk.example.com."
+  },
+  {
+    "id": "D029",
+    "category": "support",
+    "title": "Support hours and response times",
+    "content": "Support operates 24/7 for urgent outages; standard billing and account tickets receive responses within one business day."
+  },
+  {
+    "id": "D030",
+    "category": "support",
+    "title": "Escalating unresolved tickets",
+    "content": "If your support ticket has not been resolved within the SLA window, reply on the ticket to request escalation to a senior agent."
+  }
+]

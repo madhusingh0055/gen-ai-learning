@@ -19,5 +19,6 @@ __pycache__/
 
 # Temporary / OS files
 *.tmp
+**/.embeddings_cache.json
 .DS_Store
 Thumbs.db
