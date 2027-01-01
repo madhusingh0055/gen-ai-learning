@@ -938,3 +938,39 @@ class IntelligentCompareRequest(BaseModel):
     max_retries: int = Field(default=2, ge=0, le=3)
     max_iterations: int = Field(default=3, ge=1, le=4)
     backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class LangGraphBasicRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["hello world"])
+
+
+class LangGraphSupportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["I want my money back for a duplicate charge."])
+    use_llm: bool = True
+
+
+class LangGraphChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["How can CloudDesk help me?"])
+
+
+class LangGraphRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["What happens if I am charged twice?"])
+    top_k: int = Field(default=3, ge=1, le=20)
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class LangGraphStreamRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["I want my money back for a duplicate charge."])
+    graph_name: Literal["basic", "sequential", "conditional"] = "conditional"
+    stream_mode: Literal["updates", "values"] = "updates"
+    use_llm: bool = False

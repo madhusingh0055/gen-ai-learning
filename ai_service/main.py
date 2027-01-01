@@ -1,8 +1,10 @@
 """Minimal FastAPI service exposing /health, /hello, /chat, and session memory endpoints."""
 
+import json
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from agent import run_agent
@@ -22,6 +24,18 @@ from langchain_service.workflows import (
     run_complaint_analysis as run_lc_analyze,
     run_parallel_analysis as run_lc_parallel,
     run_routed_response as run_lc_route,
+)
+from langgraph_service import (
+    build_basic_graph,
+    build_conditional_graph,
+    build_sequential_graph,
+    compare_native_vs_langgraph_rag,
+    get_mermaid_diagram,
+    run_basic_graph,
+    run_chat_graph,
+    run_conditional_graph,
+    run_rag_graph,
+    run_sequential_graph,
 )
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
@@ -148,6 +162,11 @@ from schemas import (
     LangChainMessageRequest,
     LangChainTextResponse,
     LangChainToolsResponse,
+    LangGraphBasicRequest,
+    LangGraphChatRequest,
+    LangGraphRagRequest,
+    LangGraphStreamRequest,
+    LangGraphSupportRequest,
     MultiVectorIndexRequest,
     ParallelAnalysisResponse,
     ParentChildIndexRequest,
@@ -2019,3 +2038,109 @@ def rag_intelligent_compare_endpoint(payload: IntelligentCompareRequest) -> dict
         except Exception as exc:
             results.append({"workflow": name, "status": "error", "error": str(exc)})
     return {"query": payload.query, "backend": payload.backend, "comparisons": results}
+
+
+@app.post("/langgraph/basic", tags=["LangGraph"])
+def langgraph_basic_endpoint(payload: LangGraphBasicRequest) -> dict:
+    """Execute the minimal non-LLM StateGraph (START -> process -> END)."""
+    try:
+        return run_basic_graph(payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/chat", tags=["LangGraph"])
+def langgraph_chat_endpoint(payload: LangGraphChatRequest) -> dict:
+    """Execute the MessagesState chatbot graph using ChatNVIDIA."""
+    try:
+        return run_chat_graph(payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/sequential", tags=["LangGraph"])
+def langgraph_sequential_endpoint(payload: LangGraphSupportRequest) -> dict:
+    """Execute the sequential support graph (normalize -> classify -> generate -> validate)."""
+    try:
+        return run_sequential_graph(payload.message, use_llm=payload.use_llm)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/conditional", tags=["LangGraph"])
+def langgraph_conditional_endpoint(payload: LangGraphSupportRequest) -> dict:
+    """Execute intent-based conditional routing graph."""
+    try:
+        return run_conditional_graph(payload.message, use_llm=payload.use_llm)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/rag", tags=["LangGraph"])
+def langgraph_rag_endpoint(payload: LangGraphRagRequest) -> dict:
+    """Execute the sequential LangGraph conversion of Basic RAG."""
+    try:
+        return run_rag_graph(
+            payload.query, top_k=payload.top_k, backend=payload.backend
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/stream", tags=["LangGraph"])
+async def langgraph_stream_endpoint(payload: LangGraphStreamRequest, request: Request):
+    """Stream LangGraph execution events via Server-Sent Events (SSE)."""
+    if payload.graph_name == "basic":
+        graph = build_basic_graph()
+        init_state = {"message": payload.message}
+    elif payload.graph_name == "sequential":
+        graph = build_sequential_graph(use_llm=payload.use_llm)
+        init_state = {"message": payload.message, "execution_trace": [], "node_latencies_ms": {}, "errors": []}
+    else:
+        graph = build_conditional_graph(use_llm=payload.use_llm)
+        init_state = {"message": payload.message, "execution_trace": [], "node_latencies_ms": {}, "errors": []}
+
+    async def event_generator():
+        try:
+            async for event in graph.astream(init_state, stream_mode=payload.stream_mode):
+                if await request.is_disconnected():
+                    break
+                yield f"data: {json.dumps(event, default=str)}\n\n"
+            yield "data: {\"event\": \"done\"}\n\n"
+        except Exception as exc:
+            yield f"data: {json.dumps({'event': 'error', 'detail': str(exc)})}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@app.get("/langgraph/visualize/{graph_name}", tags=["LangGraph"])
+def langgraph_visualize_endpoint(graph_name: str) -> dict:
+    """Return Mermaid source diagram for the requested LangGraph workflow."""
+    try:
+        return {
+            "graph_name": graph_name,
+            "mermaid": get_mermaid_diagram(graph_name),
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/compare", tags=["LangGraph"])
+def langgraph_compare_endpoint(payload: LangGraphRagRequest) -> dict:
+    """Compare native Python RAG pipeline against the LangGraph RAG pipeline."""
+    try:
+        return compare_native_vs_langgraph_rag(
+            payload.query, top_k=payload.top_k, backend=payload.backend
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

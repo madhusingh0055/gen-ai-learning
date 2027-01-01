@@ -507,3 +507,22 @@ Run offline intelligent RAG demos:
 ```bash
 python -m rag_service.intelligent_rag.examples
 ```
+
+### LangGraph Fundamentals
+
+New endpoints under `langgraph_service/` (stateful orchestration with `StateGraph`, reducers, conditional edges, `MessagesState`, SSE streaming, and Mermaid visualization; no checkpointing or human-in-the-loop yet):
+
+- `POST /langgraph/basic` — non-LLM `StateGraph` (`START → process → END`)
+- `POST /langgraph/chat` — `MessagesState` chatbot with `ChatNVIDIA`
+- `POST /langgraph/sequential` — sequential support workflow (`normalize → classify → generate → validate`)
+- `POST /langgraph/conditional` — intent-based conditional routing (`billing`, `refund`, `technical`, `account`, `general`, `clarification`)
+- `POST /langgraph/rag` — sequential Basic RAG converted to LangGraph
+- `POST /langgraph/stream` — Server-Sent Events (`text/event-stream`) streaming `updates` or `values`
+- `GET /langgraph/visualize/{graph_name}` — returns Mermaid source (`basic`, `chat`, `sequential`, `conditional`, `support`, `rag`)
+- `POST /langgraph/compare` — compares native Python RAG vs. LangGraph RAG
+
+Run offline LangGraph demos:
+
+```bash
+python -m langgraph_service.examples
+```

@@ -1,0 +1,33 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	normalize(normalize)
+	classify(classify)
+	account_support(account_support)
+	billing_support(billing_support)
+	clarification_support(clarification_support)
+	general_support(general_support)
+	refund_support(refund_support)
+	technical_support(technical_support)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> normalize;
+	classify -. &nbsp;account&nbsp; .-> account_support;
+	classify -. &nbsp;billing&nbsp; .-> billing_support;
+	classify -. &nbsp;unknown&nbsp; .-> clarification_support;
+	classify -. &nbsp;general&nbsp; .-> general_support;
+	classify -. &nbsp;refund&nbsp; .-> refund_support;
+	classify -. &nbsp;technical&nbsp; .-> technical_support;
+	normalize --> classify;
+	account_support --> __end__;
+	billing_support --> __end__;
+	clarification_support --> __end__;
+	general_support --> __end__;
+	refund_support --> __end__;
+	technical_support --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
