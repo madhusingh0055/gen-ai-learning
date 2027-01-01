@@ -25,6 +25,10 @@ from langchain_service.workflows import (
 )
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
+from rag_service.advanced_retrieval.pipeline import (
+    AdvancedRetriever,
+    compare_advanced_modes,
+)
 from rag_service.embeddings import embed_text
 from rag_service.hybrid_retrieval.retriever import (
     HybridRetriever,
@@ -67,6 +71,8 @@ from rag_service.vector_store import (
     search as qdrant_search,
 )
 from schemas import (
+    AdvancedRagRequest,
+    AdvancedSearchRequest,
     AgentRequest,
     AgentResponse,
     AgentTraceStep,
@@ -1090,6 +1096,169 @@ def rag_hybrid_endpoint(payload: HybridRagRequest) -> dict:
             "unsupported_citations": cit["unsupported_citations"],
             "retrieval_latency_ms": ret["latency_ms"],
             "generation_time_ms": gen_meta["generation_time_ms"],
+            "token_usage": gen_meta["token_usage"],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/rerank", tags=["Advanced Retrieval"])
+def search_rerank_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Two-stage retrieval: hybrid candidates -> cross-encoder reranking."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return AdvancedRetriever().search(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=True,
+            use_mmr=False,
+            category=payload.category,
+            deduplicate=payload.deduplicate,
+            similarity_threshold=payload.similarity_threshold,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/mmr", tags=["Advanced Retrieval"])
+def search_mmr_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Hybrid retrieval followed by Maximal Marginal Relevance diversity selection."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return AdvancedRetriever().search(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=False,
+            use_mmr=True,
+            lambda_mult=payload.lambda_mult,
+            category=payload.category,
+            deduplicate=payload.deduplicate,
+            similarity_threshold=payload.similarity_threshold,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/advanced", tags=["Advanced Retrieval"])
+def search_advanced_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Configurable advanced retrieval (hybrid + dedupe + optional rerank + optional MMR)."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return AdvancedRetriever().search(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=payload.rerank,
+            use_mmr=payload.use_mmr,
+            lambda_mult=payload.lambda_mult,
+            category=payload.category,
+            deduplicate=payload.deduplicate,
+            similarity_threshold=payload.similarity_threshold,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/rerank/compare", tags=["Advanced Retrieval"])
+def search_rerank_compare_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Compare dense, hybrid, hybrid+rerank, hybrid+MMR, and hybrid+rerank+MMR."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return compare_advanced_modes(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            lambda_mult=payload.lambda_mult,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/advanced", tags=["RAG"])
+def rag_advanced_endpoint(payload: AdvancedRagRequest) -> dict:
+    """RAG pipeline powered by AdvancedRetriever (hybrid + rerank + MMR + citations)."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        ret = AdvancedRetriever().search(
+            clean_message,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=payload.rerank,
+            use_mmr=payload.use_mmr,
+            lambda_mult=payload.lambda_mult,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+        context_docs = [
+            {
+                "document_id": item["document_id"],
+                "title": item["chunk_id"],
+                "category": item["category"],
+                "content": item["content"],
+                "score": item.get("rerank_score") if item.get("rerank_score") is not None else item.get("fusion_score", 0.0),
+            }
+            for item in ret["results"]
+        ]
+        context, included = build_context(context_docs)
+        if not included:
+            return {
+                "answer": "I could not find sufficient information in the CloudDesk knowledge base to answer that question.",
+                "degraded": ret["degraded"],
+                "degraded_reason": ret["degraded_reason"],
+                "sources": [],
+                "cited_sources": [],
+                "unsupported_citations": [],
+                "retrieval_latency_ms": ret["retrieval_latency_ms"],
+                "reranking_latency_ms": ret["reranking_latency_ms"],
+                "generation_latency_ms": 0.0,
+            }
+        answer, gen_meta = generate_answer(clean_message, context)
+        cit = validate_citations(answer, included)
+        return {
+            "answer": answer,
+            "degraded": ret["degraded"],
+            "degraded_reason": ret["degraded_reason"],
+            "sources": ret["results"],
+            "cited_sources": cit["cited_sources"],
+            "unsupported_citations": cit["unsupported_citations"],
+            "retrieval_latency_ms": ret["retrieval_latency_ms"],
+            "reranking_latency_ms": ret["reranking_latency_ms"],
+            "generation_latency_ms": gen_meta["generation_time_ms"],
+            "total_latency_ms": round(
+                ret["total_latency_ms"] + gen_meta["generation_time_ms"], 2
+            ),
+            "avg_pairwise_similarity": ret["avg_pairwise_similarity"],
             "token_usage": gen_meta["token_usage"],
         }
     except ValueError as exc:

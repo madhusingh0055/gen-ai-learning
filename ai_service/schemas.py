@@ -636,3 +636,31 @@ class HybridRagRequest(BaseModel):
     rrf_k: int = Field(default=60, ge=0, le=500)
     category: Optional[str] = None
     dense_backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class AdvancedSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["Can I get a refund for a duplicate payment?"])
+    candidate_k: int = Field(default=20, ge=1, le=50)
+    top_k: int = Field(default=5, ge=1, le=30)
+    rerank: bool = True
+    use_mmr: bool = False
+    lambda_mult: float = Field(default=0.5, ge=0.0, le=1.0)
+    category: Optional[str] = None
+    deduplicate: bool = True
+    similarity_threshold: float = Field(default=0.96, ge=0.0, le=1.0)
+    dense_backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class AdvancedRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["Can I get a refund after cancelling my subscription?"])
+    candidate_k: int = Field(default=20, ge=1, le=50)
+    top_k: int = Field(default=5, ge=1, le=20)
+    rerank: bool = True
+    use_mmr: bool = True
+    lambda_mult: float = Field(default=0.5, ge=0.0, le=1.0)
+    category: Optional[str] = None
+    dense_backend: Literal["qdrant", "numpy"] = "qdrant"

@@ -61,6 +61,16 @@ ai_service/
 │   │   ├── retriever.py
 │   │   ├── evaluator.py
 │   │   └── examples.py
+│   ├── advanced_retrieval/
+│   │   ├── __init__.py
+│   │   ├── bi_encoder.py
+│   │   ├── cross_encoder.py
+│   │   ├── reranker.py
+│   │   ├── mmr.py
+│   │   ├── deduplication.py
+│   │   ├── pipeline.py
+│   │   ├── evaluator.py
+│   │   └── examples.py
 │   ├── knowledge/
 │   │   ├── refund_policy.pdf
 │   │   ├── subscription_policy.md
@@ -89,6 +99,8 @@ NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL=your_supported_model_id
 BUSINESS_API_URL=http://127.0.0.1:8000
 NVIDIA_EMBEDDING_MODEL=your_supported_embedding_model
+NVIDIA_RERANK_MODEL=your_supported_reranking_model
+NVIDIA_RERANK_URL=your_supported_reranking_endpoint
 ```
 
 ## Installation
@@ -179,6 +191,11 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /search/fusion/compare` — Compares BM25, dense, weighted score fusion, RRF, and weighted RRF
 - `POST /search/fusion/debug` — Returns raw sparse/dense candidates, normalized scores, fusion breakdown, and latency
 - `POST /rag/hybrid` — Full RAG answer generation backed by `HybridRetriever`
+- `POST /search/rerank` — Two-stage retrieval: hybrid candidates → NVIDIA NIM cross-encoder reranking (explicit degraded fallback if unconfigured/unavailable)
+- `POST /search/mmr` — Hybrid retrieval + Maximal Marginal Relevance diversity selection
+- `POST /search/advanced` — Configurable hybrid + dedupe + optional rerank + optional MMR
+- `POST /search/rerank/compare` — Compares dense, hybrid, hybrid+rerank, hybrid+MMR, and hybrid+rerank+MMR
+- `POST /rag/advanced` — Grounded RAG answer generation backed by `AdvancedRetriever`
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
