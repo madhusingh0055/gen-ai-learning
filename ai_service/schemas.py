@@ -1079,3 +1079,36 @@ class CustomerMemoryRequest(BaseModel):
     key: str = Field(min_length=1, examples=["language"])
     value: dict[str, Any] = Field(examples=[{"preferred": "English"}])
     category: str = Field(default="preferences")
+
+
+class HITLChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["I was charged twice for pay_004, please refund 49."])
+    thread_id: Optional[str] = None
+    customer_id: Optional[str] = None
+    payment_id: Optional[str] = None
+    requested_tool: Optional[str] = None
+    requested_args: Optional[dict[str, Any]] = None
+
+
+class HITLDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reviewer_id: str = Field(default="local-reviewer", min_length=1)
+    comment: Optional[str] = None
+    proposal_version: Optional[int] = None
+
+
+class HITLEditRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reviewer_id: str = Field(default="local-reviewer", min_length=1)
+    comment: Optional[str] = None
+    edited_arguments: dict[str, Any] = Field(min_length=1)
+
+
+class HITLResumeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    values: dict[str, Any] = Field(min_length=1, examples=[{"payment_id": "pay_004"}])

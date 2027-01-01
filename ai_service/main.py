@@ -37,6 +37,17 @@ from langgraph_service.advanced import (
     run_parallel_graph,
     run_subgraph,
 )
+from langgraph_service.human_in_loop import (
+    get_approval,
+    get_audit_events,
+    get_hitl_mermaid,
+    list_approvals,
+    list_escalations,
+    reset_cached_hitl_graph,
+    resume_clarification,
+    start_hitl_chat,
+    submit_approval_decision,
+)
 from langgraph_service.persistence import (
     branch_from_checkpoint,
     close_sqlite_checkpointer,
@@ -176,6 +187,10 @@ from schemas import (
     DocumentUploadResponse,
     EmbeddingRequest,
     EmbeddingResponse,
+    HITLChatRequest,
+    HITLDecisionRequest,
+    HITLEditRequest,
+    HITLResumeRequest,
     GradeAnswerRequest,
     GradeDocumentsRequest,
     GradeGroundingRequest,
@@ -257,6 +272,7 @@ async def lifespan(_app: FastAPI):
     # Cleanly close persistent local Qdrant and SQLite checkpoint storage on shutdown.
     close_qdrant_client()
     reset_cached_persistent_graph()
+    reset_cached_hitl_graph()
     close_sqlite_checkpointer()
 
 
@@ -2489,3 +2505,148 @@ def langgraph_delete_memory_endpoint(
         return delete_customer_memory(customer_id, key, category=category)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/hitl/chat", tags=["LangGraph HITL"])
+def langgraph_hitl_chat_endpoint(payload: HITLChatRequest) -> dict:
+    """Start or continue a Human-in-the-Loop support workflow."""
+    try:
+        return start_hitl_chat(
+            payload.message,
+            thread_id=payload.thread_id,
+            customer_id=payload.customer_id,
+            payment_id=payload.payment_id,
+            requested_tool=payload.requested_tool,
+            requested_args=payload.requested_args,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/approvals", tags=["LangGraph HITL"])
+def langgraph_list_approvals_endpoint(status: str | None = "pending") -> dict:
+    """List approvals (local dev only — production requires reviewer auth/RBAC)."""
+    items = list_approvals(status=status)
+    return {
+        "count": len(items),
+        "approvals": items,
+        "security_note": "Local dev endpoint only; production requires authenticated reviewers and RBAC.",
+    }
+
+
+@app.get("/langgraph/approvals/{action_id}", tags=["LangGraph HITL"])
+def langgraph_get_approval_endpoint(action_id: str) -> dict:
+    """Retrieve one action proposal and approval metadata."""
+    rec = get_approval(action_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"Approval '{action_id}' not found.")
+    return rec
+
+
+@app.post("/langgraph/approvals/{action_id}/approve", tags=["LangGraph HITL"])
+def langgraph_approve_endpoint(action_id: str, payload: HITLDecisionRequest) -> dict:
+    """Approve the exact proposal version and resume safe execution."""
+    try:
+        return submit_approval_decision(
+            action_id,
+            "approve",
+            reviewer_id=payload.reviewer_id,
+            comment=payload.comment,
+            proposal_version=payload.proposal_version,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/approvals/{action_id}/reject", tags=["LangGraph HITL"])
+def langgraph_reject_endpoint(action_id: str, payload: HITLDecisionRequest) -> dict:
+    """Reject a proposed action without executing any business mutation."""
+    try:
+        return submit_approval_decision(
+            action_id,
+            "reject",
+            reviewer_id=payload.reviewer_id,
+            comment=payload.comment,
+            proposal_version=payload.proposal_version,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/approvals/{action_id}/edit", tags=["LangGraph HITL"])
+def langgraph_edit_endpoint(action_id: str, payload: HITLEditRequest) -> dict:
+    """Edit proposed arguments, invalidate prior approval, and re-pause for approval."""
+    try:
+        return submit_approval_decision(
+            action_id,
+            "edit",
+            reviewer_id=payload.reviewer_id,
+            comment=payload.comment,
+            edited_arguments=payload.edited_arguments,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/approvals/{action_id}/escalate", tags=["LangGraph HITL"])
+def langgraph_escalate_endpoint(action_id: str, payload: HITLDecisionRequest) -> dict:
+    """Escalate the proposed action to the local human support queue."""
+    try:
+        return submit_approval_decision(
+            action_id,
+            "escalate",
+            reviewer_id=payload.reviewer_id,
+            comment=payload.comment,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/threads/{thread_id}/resume", tags=["LangGraph HITL"])
+def langgraph_resume_clarification_endpoint(thread_id: str, payload: HITLResumeRequest) -> dict:
+    """Resume a clarification interrupt with validated missing inputs."""
+    try:
+        return resume_clarification(thread_id, payload.values)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/escalations", tags=["LangGraph HITL"])
+def langgraph_list_escalations_endpoint(status: str | None = None) -> dict:
+    """Retrieve pending human escalations."""
+    items = list_escalations(status=status)
+    return {"count": len(items), "escalations": items}
+
+
+@app.get("/langgraph/audit/{thread_id}", tags=["LangGraph HITL"])
+def langgraph_audit_endpoint(thread_id: str) -> dict:
+    """Retrieve sanitized append-oriented audit events for a thread."""
+    try:
+        tid = validate_thread_id(thread_id)
+        events = get_audit_events(tid)
+        return {
+            "thread_id": tid,
+            "count": len(events),
+            "events": events,
+            "security_note": "Local JSON audit log is not tamper-proof (demo only).",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/hitl/visualize", tags=["LangGraph HITL"])
+def langgraph_hitl_visualize_endpoint() -> dict:
+    """Return Mermaid source diagram for the HITL approval workflow."""
+    return {"graph_name": "hitl_approval", "mermaid": get_hitl_mermaid()}

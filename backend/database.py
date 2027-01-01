@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
@@ -97,6 +98,25 @@ def create_record(collection: str, record: dict[str, Any]) -> dict[str, Any]:
         records.append(record)
         write_records(collection, records)
         return record
+
+
+def compute_request_hash(payload: dict[str, Any]) -> str:
+    """Compute a canonical SHA-256 hash of a mutation request payload."""
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def find_record_by_idempotency_key(
+    collection: str, idempotency_key: str
+) -> dict[str, Any] | None:
+    """Find a record created or updated with the given idempotency key."""
+    for record in read_records(collection):
+        if record.get("idempotency_key") == idempotency_key:
+            return record
+        history = record.get("operation_keys")
+        if isinstance(history, dict) and idempotency_key in history:
+            return record
+    return None
 
 
 def update_record(

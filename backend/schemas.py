@@ -48,6 +48,9 @@ class Refund(BaseModel):
     reason: str
     status: RefundStatus
     created_at: str
+    idempotency_key: Optional[str] = None
+    request_hash: Optional[str] = None
+    operation_keys: Optional[dict[str, str]] = None
 
 
 class RefundCreate(BaseModel):
@@ -77,6 +80,9 @@ class Ticket(BaseModel):
     priority: TicketPriority
     status: TicketStatus
     created_at: str
+    idempotency_key: Optional[str] = None
+    request_hash: Optional[str] = None
+    operation_keys: Optional[dict[str, str]] = None
 
 
 class TicketCreate(BaseModel):

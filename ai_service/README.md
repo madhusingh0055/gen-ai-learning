@@ -573,3 +573,26 @@ Run offline persistence demos:
 ```bash
 python -m langgraph_service.persistence.examples
 ```
+
+### Human-in-the-Loop (HITL) Approvals & Safe Write Tools
+
+New endpoints under `langgraph_service/human_in_loop/` (dynamic `interrupt()` / `Command(resume=...)`, deterministic policy engine, persistent SQLite approvals, argument editing with version/hash invalidation, clarification, escalation queue, append-oriented audit log, and atomic backend `Idempotency-Key` support):
+
+- `POST /langgraph/hitl/chat` — start/continue a HITL support workflow
+- `GET /langgraph/approvals` / `GET /langgraph/approvals/{action_id}` — inspect approvals
+- `POST /langgraph/approvals/{action_id}/approve` — approve exact version & execute
+- `POST /langgraph/approvals/{action_id}/reject` — reject without modifying data
+- `POST /langgraph/approvals/{action_id}/edit` — edit args, invalidate old approval, re-pause
+- `POST /langgraph/approvals/{action_id}/escalate` — transfer to local escalation queue
+- `POST /langgraph/threads/{thread_id}/resume` — resume clarification interrupt
+- `GET /langgraph/escalations` — list pending escalations
+- `GET /langgraph/audit/{thread_id}` — inspect thread audit trail
+- `GET /langgraph/hitl/visualize` — Mermaid source for HITL graph
+
+*(Local development only: production requires authenticated reviewers, RBAC, and tamper-evident audit storage.)*
+
+Run offline HITL demos:
+
+```bash
+python -m langgraph_service.human_in_loop.examples
+```
