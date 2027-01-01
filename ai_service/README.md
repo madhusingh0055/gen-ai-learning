@@ -9,6 +9,8 @@ ai_service/
 ├── main.py
 ├── llm.py
 ├── memory.py
+├── classifier.py
+├── schemas.py
 ├── config.py
 ├── .env
 ├── .env.example
@@ -72,13 +74,43 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /chat` — Sends the CloudDesk system prompt, prior session history (latest 10 messages), and current user `message` to NVIDIA NIM (`temperature=0.3`, `max_tokens=512`), stores both turns in memory, and returns `{"session_id": "...", "response": "..."}`
 - `GET /sessions/{session_id}/history` — Returns stored conversation history for a session
 - `DELETE /sessions/{session_id}` — Clears stored conversation history for a session
+- `POST /classify` — Classifies a single customer `message` into validated JSON (`intent`, `sub_intent`, `priority`, `sentiment`, `summary`, `requires_action`) independently of conversation memory (`temperature=0`, retries once on invalid JSON/schema)
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
+
+### Supported Classification Values
+
+- **intent:** `account`, `billing`, `refund`, `subscription`, `technical`, `general`, `unknown`
+- **priority:** `low`, `normal`, `high`, `critical`
+- **sentiment:** `positive`, `neutral`, `negative`
+
+Run all 10 built-in classification test cases directly from the CLI:
+
+```bash
+python classifier.py
+```
+
+`classifier.py` also includes optional helpers `classify_with_json_mode()` and `classify_with_json_schema()` for models that natively support `response_format`.
 
 ### Sample `curl` Requests
 
 ```bash
-# Turn 1
+# Classify a customer support message
+curl -X POST "http://127.0.0.1:8001/classify" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "I was charged twice for my subscription."}'
+
+# Expected response shape:
+# {
+#   "intent": "billing",
+#   "sub_intent": "duplicate_payment",
+#   "priority": "high",
+#   "sentiment": "negative",
+#   "summary": "Customer reports a duplicate subscription charge.",
+#   "requires_action": true
+# }
+
+# Turn 1 (chat with memory)
 curl -X POST "http://127.0.0.1:8001/chat" \
   -H "Content-Type: application/json" \
   -d '{"session_id": "session-001", "message": "My name is Rahul."}'

@@ -3,8 +3,10 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from classifier import ClassificationError, classify_message
 from llm import generate_response
 from memory import add_message, clear_history, get_history
+from schemas import ClassificationResult, ClassifyRequest
 
 app = FastAPI(
     title="NVIDIA NIM AI Service",
@@ -133,3 +135,20 @@ def delete_session(session_id: str) -> ClearSessionResponse:
         cleared=cleared,
         message=message,
     )
+
+
+@app.post("/classify", response_model=ClassificationResult)
+def classify(payload: ClassifyRequest) -> ClassificationResult:
+    """Classify a single customer message into structured JSON (no memory)."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        return classify_message(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except ClassificationError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

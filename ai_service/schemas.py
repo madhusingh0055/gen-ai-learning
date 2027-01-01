@@ -1,0 +1,77 @@
+"""Pydantic schemas and enums for structured intent classification outputs.
+
+Key concepts for learning:
+- Structured vs. unstructured outputs:
+  - Unstructured output is free-form text (great for chat replies).
+  - Structured output is validated JSON matching a strict schema so code can
+    safely branch, route tickets, or store fields without fragile regex parsing.
+- Enums:
+  - Restrict string fields to an explicit list of allowed values (e.g. only
+    known intents/priorities/sentiments), preventing typos and invented labels.
+- Pydantic validation:
+  - Checks types, required keys, non-empty strings, and allowed enum values.
+  - Setting extra="forbid" rejects unexpected/hallucinated fields added by the LLM.
+- Output hallucination:
+  - An LLM may invent plausible-looking fields, categories, or details not in
+    the schema or message; strict validation catches structural hallucinations.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class Intent(str, Enum):
+    ACCOUNT = "account"
+    BILLING = "billing"
+    REFUND = "refund"
+    SUBSCRIPTION = "subscription"
+    TECHNICAL = "technical"
+    GENERAL = "general"
+    UNKNOWN = "unknown"
+
+
+class Priority(str, Enum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class Sentiment(str, Enum):
+    POSITIVE = "positive"
+    NEUTRAL = "neutral"
+    NEGATIVE = "negative"
+
+
+class ClassifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        min_length=1,
+        examples=["I was charged twice for my subscription."],
+    )
+
+
+class ClassificationResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    intent: Intent
+    sub_intent: str = Field(min_length=1, examples=["duplicate_payment"])
+    priority: Priority
+    sentiment: Sentiment
+    summary: str = Field(
+        min_length=1,
+        examples=["Customer reports a duplicate subscription charge."],
+    )
+    requires_action: bool
+
+    @field_validator("sub_intent", "summary")
+    @classmethod
+    def must_not_be_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be empty or whitespace only.")
+        return cleaned
