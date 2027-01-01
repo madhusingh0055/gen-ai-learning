@@ -25,6 +25,18 @@ from langchain_service.workflows import (
     run_parallel_analysis as run_lc_parallel,
     run_routed_response as run_lc_route,
 )
+from langgraph_service.advanced import (
+    benchmark_sequential_vs_parallel,
+    get_advanced_mermaid,
+    run_command_graph,
+    run_cyclic_graph,
+    run_dynamic_parallel,
+    run_fan_out_graph,
+    run_integrated_support_workflow,
+    run_map_reduce,
+    run_parallel_graph,
+    run_subgraph,
+)
 from langgraph_service import (
     build_basic_graph,
     build_conditional_graph,
@@ -162,10 +174,17 @@ from schemas import (
     LangChainMessageRequest,
     LangChainTextResponse,
     LangChainToolsResponse,
+    LangGraphAdvancedSupportRequest,
     LangGraphBasicRequest,
     LangGraphChatRequest,
+    LangGraphCyclicRequest,
+    LangGraphDynamicRequest,
+    LangGraphFanOutRequest,
+    LangGraphMapReduceRequest,
+    LangGraphParallelRequest,
     LangGraphRagRequest,
     LangGraphStreamRequest,
+    LangGraphSubgraphRequest,
     LangGraphSupportRequest,
     MultiVectorIndexRequest,
     ParallelAnalysisResponse,
@@ -2144,3 +2163,132 @@ def langgraph_compare_endpoint(payload: LangGraphRagRequest) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/cyclic", tags=["LangGraph Advanced"])
+def langgraph_cyclic_endpoint(payload: LangGraphCyclicRequest) -> dict:
+    """Execute bounded cyclic Generate -> Evaluate -> Accept/Retry graph."""
+    try:
+        return run_cyclic_graph(
+            payload.query,
+            max_iterations=payload.max_iterations,
+            documents=payload.documents,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/parallel", tags=["LangGraph Advanced"])
+def langgraph_parallel_endpoint(payload: LangGraphParallelRequest) -> dict:
+    """Execute classify, sentiment, and summarize concurrently with barrier combine."""
+    try:
+        return run_parallel_graph(
+            payload.message, simulated_delay_ms=payload.simulated_delay_ms
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/fan-out", tags=["LangGraph Advanced"])
+def langgraph_fan_out_endpoint(payload: LangGraphFanOutRequest) -> dict:
+    """Fan-out BM25, Dense, and Parent-Child retrievers and fuse with RRF."""
+    try:
+        return run_fan_out_graph(
+            payload.query, top_k=payload.top_k, backend=payload.backend
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/dynamic", tags=["LangGraph Advanced"])
+def langgraph_dynamic_endpoint(payload: LangGraphDynamicRequest) -> dict:
+    """Dynamic parallel retrieval using LangGraph Send (max 5 workers)."""
+    try:
+        return run_dynamic_parallel(
+            payload.query,
+            backend=payload.backend,
+            subquestions=payload.subquestions,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/command", tags=["LangGraph Advanced"])
+def langgraph_command_endpoint(payload: LangGraphBasicRequest) -> dict:
+    """Demonstrate Command(update=..., goto=...) state update and routing."""
+    try:
+        return run_command_graph(payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/subgraph", tags=["LangGraph Advanced"])
+def langgraph_subgraph_endpoint(payload: LangGraphSubgraphRequest) -> dict:
+    """Execute one reusable support or retrieval subgraph."""
+    try:
+        return run_subgraph(
+            payload.subgraph_name,
+            payload.message,
+            customer_id=payload.customer_id,
+            payment_id=payload.payment_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/map-reduce", tags=["LangGraph Advanced"])
+def langgraph_map_reduce_endpoint(payload: LangGraphMapReduceRequest) -> dict:
+    """Summarize large text using parallel Send map chunks and ordered reduce."""
+    try:
+        return run_map_reduce(
+            payload.text,
+            chunk_size=payload.chunk_size,
+            chunk_overlap=payload.chunk_overlap,
+            simulated_delay_ms=payload.simulated_delay_ms,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/support", tags=["LangGraph Advanced"])
+def langgraph_support_endpoint(payload: LangGraphAdvancedSupportRequest) -> dict:
+    """Execute the integrated advanced CloudDesk customer support workflow."""
+    try:
+        return run_integrated_support_workflow(
+            payload.message,
+            customer_id=payload.customer_id,
+            payment_id=payload.payment_id,
+            max_iterations=payload.max_iterations,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/benchmark", tags=["LangGraph Advanced"])
+def langgraph_benchmark_endpoint(payload: LangGraphParallelRequest) -> dict:
+    """Compare measured wall-clock latency of sequential vs. static parallel execution."""
+    try:
+        return benchmark_sequential_vs_parallel(
+            payload.message,
+            simulated_delay_ms=payload.simulated_delay_ms or 40.0,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/advanced/visualize/{graph_name}", tags=["LangGraph Advanced"])
+def langgraph_advanced_visualize_endpoint(graph_name: str) -> dict:
+    """Return Mermaid source for any advanced LangGraph workflow or subgraph."""
+    try:
+        return {
+            "graph_name": graph_name,
+            "mermaid": get_advanced_mermaid(graph_name),
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

@@ -526,3 +526,24 @@ Run offline LangGraph demos:
 ```bash
 python -m langgraph_service.examples
 ```
+
+### Advanced LangGraph Orchestration
+
+New endpoints under `langgraph_service/advanced/` (cyclic graphs, static/dynamic parallelism, `Send`, `Command`, subgraphs, MapReduce, `RetryPolicy`, `GraphRecursionError`, and fault tolerance; no checkpointing or human-in-the-loop yet):
+
+- `POST /langgraph/cyclic` — bounded Generate → Evaluate → Accept/Retry loop
+- `POST /langgraph/parallel` — concurrent `classify`, `sentiment`, `summarize` + barrier `combine`
+- `POST /langgraph/fan-out` — BM25 + Dense + Parent-Child fan-out → RRF fan-in (partial-failure tolerant)
+- `POST /langgraph/dynamic` — dynamic `Send` subquestion workers (max 5)
+- `POST /langgraph/command` — `Command(update=..., goto=...)` routing
+- `POST /langgraph/subgraph` — reusable `billing`, `refund`, `technical`, `knowledge` subgraphs
+- `POST /langgraph/map-reduce` — parallel chunk summarization with ordered reduce
+- `POST /langgraph/support` — integrated parent customer support workflow
+- `POST /langgraph/benchmark` — sequential vs. static parallel latency benchmark
+- `GET /langgraph/advanced/visualize/{graph_name}` — Mermaid source for any advanced graph/subgraph
+
+Run offline advanced LangGraph demos:
+
+```bash
+python -m langgraph_service.advanced.examples
+```

@@ -974,3 +974,61 @@ class LangGraphStreamRequest(BaseModel):
     graph_name: Literal["basic", "sequential", "conditional"] = "conditional"
     stream_mode: Literal["updates", "values"] = "updates"
     use_llm: bool = False
+
+
+class LangGraphCyclicRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["What is the CloudDesk refund policy?"])
+    max_iterations: int = Field(default=3, ge=1, le=5)
+    documents: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class LangGraphParallelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["I was charged twice and my app keeps crashing!"])
+    simulated_delay_ms: float = Field(default=0.0, ge=0.0, le=500.0)
+
+
+class LangGraphFanOutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["Can I get a refund for a duplicate payment?"])
+    top_k: int = Field(default=5, ge=1, le=20)
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class LangGraphDynamicRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["Can I cancel my subscription, receive a refund and retain account access?"])
+    subquestions: Optional[list[str]] = None
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class LangGraphSubgraphRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subgraph_name: Literal["billing", "refund", "technical", "knowledge"] = "refund"
+    message: str = Field(min_length=1, examples=["Refund status for pay_004 please"])
+    customer_id: Optional[str] = None
+    payment_id: Optional[str] = None
+
+
+class LangGraphMapReduceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1)
+    chunk_size: int = Field(default=350, ge=50, le=4000)
+    chunk_overlap: int = Field(default=40, ge=0, le=500)
+    simulated_delay_ms: float = Field(default=0.0, ge=0.0, le=250.0)
+
+
+class LangGraphAdvancedSupportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["I urgently need a refund for duplicate payment pay_004"])
+    customer_id: Optional[str] = None
+    payment_id: Optional[str] = None
+    max_iterations: int = Field(default=2, ge=1, le=3)
