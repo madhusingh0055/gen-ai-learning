@@ -1,0 +1,23 @@
+# Environment files & secrets
+.env
+**/.env
+*.env
+!.env.example
+!**/.env.example
+
+# Python virtual environments
+.venv/
+**/.venv/
+venv/
+**/venv/
+
+# Python cache & bytecode
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Temporary / OS files
+*.tmp
+.DS_Store
+Thumbs.db
