@@ -27,6 +27,8 @@ from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
 from rag_service.embeddings import embed_text
 from rag_service.indexing import compare_bruteforce_vs_qdrant, index_documents
+from rag_service.pipeline import compare_normal_vs_rag, rag_pipeline
+from rag_service.retriever import retrieve_documents
 from rag_service.semantic_search import compare_search, keyword_search, semantic_search
 from rag_service.similarity import (
     cosine_similarity,
@@ -61,6 +63,11 @@ from schemas import (
     LangChainTextResponse,
     LangChainToolsResponse,
     ParallelAnalysisResponse,
+    RagChatResponse,
+    RagCompareResponse,
+    RagDebugResponse,
+    RagRequest,
+    RagRetrieveResponse,
     RouteResponse,
     SearchRequest,
     SemanticSearchResponse,
@@ -660,3 +667,106 @@ def vector_compare(payload: VectorSearchRequest) -> VectorCompareResponse:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return VectorCompareResponse(**result)
+
+
+@app.post("/rag/chat", response_model=RagChatResponse, tags=["RAG"])
+def rag_chat(payload: RagRequest) -> RagChatResponse:
+    """Run the full RAG pipeline (retrieve -> context -> generate -> validate citations)."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = rag_pipeline(
+            clean_message,
+            top_k=payload.top_k,
+            score_threshold=payload.score_threshold,
+            category=payload.category,
+            max_context_chars=payload.max_context_chars,
+            backend=payload.backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return RagChatResponse(**result)
+
+
+@app.post("/rag/retrieve", response_model=RagRetrieveResponse, tags=["RAG"])
+def rag_retrieve(payload: RagRequest) -> RagRetrieveResponse:
+    """Retrieve matching documents without generating an answer."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    import time
+
+    start = time.perf_counter()
+    try:
+        docs = retrieve_documents(
+            clean_message,
+            top_k=payload.top_k,
+            score_threshold=payload.score_threshold,
+            category=payload.category,
+            backend=payload.backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+    return RagRetrieveResponse(
+        query=clean_message,
+        documents=docs,
+        retrieval_time_ms=elapsed_ms,
+    )
+
+
+@app.post("/rag/compare", response_model=RagCompareResponse, tags=["RAG"])
+def rag_compare(payload: RagRequest) -> RagCompareResponse:
+    """Compare ungrounded normal LLM answer vs. grounded RAG answer."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = compare_normal_vs_rag(
+            clean_message,
+            top_k=payload.top_k,
+            score_threshold=payload.score_threshold,
+            category=payload.category,
+            backend=payload.backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return RagCompareResponse(**result)
+
+
+@app.post("/rag/debug", response_model=RagDebugResponse, tags=["RAG"])
+def rag_debug(payload: RagRequest) -> RagDebugResponse:
+    """Return full observable RAG trace (no API keys or private reasoning)."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = rag_pipeline(
+            clean_message,
+            top_k=payload.top_k,
+            score_threshold=payload.score_threshold,
+            category=payload.category,
+            max_context_chars=payload.max_context_chars,
+            backend=payload.backend,
+            include_debug=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return RagDebugResponse(**result)

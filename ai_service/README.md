@@ -32,6 +32,11 @@ ai_service/
 │   ├── semantic_search.py
 │   ├── vector_store.py
 │   ├── indexing.py
+│   ├── retriever.py
+│   ├── context_builder.py
+│   ├── generator.py
+│   ├── prompts.py
+│   ├── pipeline.py
 │   ├── examples.py
 │   ├── documents.json
 │   └── qdrant_data/  (gitignored local persistent storage)
@@ -125,6 +130,10 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `GET /vector/documents/{document_id}` — Retrieves an indexed document from Qdrant
 - `DELETE /vector/documents/{document_id}` — Deletes an indexed document from Qdrant
 - `POST /vector/compare` — Compares NumPy brute-force vs. Qdrant retrieval (separating embedding time from retrieval time)
+- `POST /rag/chat` — Full RAG pipeline (`retrieve` → `threshold` → `build_context` → `generate` → `validate_citations`)
+- `POST /rag/retrieve` — Retrieves matching docs without calling the chat model
+- `POST /rag/compare` — Compares ungrounded normal LLM answer vs. grounded RAG answer
+- `POST /rag/debug` — Returns full observable RAG trace (query, docs, context, prompt, answer, tokens, timings)
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -171,6 +180,16 @@ python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
   - `ef_search` / `hnsw_ef`: search depth during queries (higher = higher recall, slightly slower queries).
 - **Payload indexing:** Indexes metadata fields (like `category`) so filtered searches stay fast.
 - **Local-mode limitation:** `QdrantClient(path="./qdrant_data")` persists data locally with no Docker/cloud required, **but uses exact brute-force scans rather than server-side HNSW**. True ANN/HNSW benchmarks require Qdrant server mode.
+
+### Sample `POST /rag/chat` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/rag/chat" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "What happens if I am charged twice?", "top_k": 3, "backend": "qdrant"}'
+```
+
+*(Pass `"backend": "numpy"` if Qdrant local mode is blocked on Windows by `cygrpc` Application Control policies.)*
 
 ### Sample `POST /vector/search` Request
 

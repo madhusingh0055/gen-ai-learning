@@ -365,3 +365,66 @@ class VectorCompareResponse(BaseModel):
     overlap_count: int
     overlap_ids: list[str]
     note: str
+
+
+class RagSource(BaseModel):
+    document_id: str
+    title: str
+    category: str = ""
+    score: float
+
+
+class RagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["What happens if I am charged twice?"])
+    top_k: int = Field(default=3, ge=1, le=30)
+    score_threshold: Optional[float] = Field(default=None, ge=-1.0, le=1.0)
+    category: Optional[str] = None
+    max_context_chars: int = Field(default=3000, ge=50, le=20000)
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class RagChatResponse(BaseModel):
+    answer: str
+    sources: list[RagSource]
+    cited_sources: list[RagSource]
+    unsupported_citations: list[str]
+    insufficient_context: bool
+    retrieval_time_ms: float
+    generation_time_ms: float
+    total_time_ms: float
+    token_usage: Optional[dict[str, int]] = None
+
+
+class RagRetrieveResponse(BaseModel):
+    query: str
+    documents: list[dict[str, Any]]
+    retrieval_time_ms: float
+
+
+class RagCompareResponse(BaseModel):
+    question: str
+    normal_answer: str
+    normal_token_usage: Optional[dict[str, int]] = None
+    rag_answer: str
+    rag_token_usage: Optional[dict[str, int]] = None
+    sources: list[RagSource]
+    cited_sources: list[RagSource]
+    unsupported_citations: list[str]
+
+
+class RagDebugResponse(BaseModel):
+    query: str
+    retrieved_documents: list[dict[str, Any]]
+    context: str
+    final_prompt: str
+    answer: str
+    sources: list[RagSource]
+    cited_sources: list[RagSource]
+    unsupported_citations: list[str]
+    insufficient_context: bool
+    retrieval_time_ms: float
+    generation_time_ms: float
+    total_time_ms: float
+    token_usage: Optional[dict[str, int]] = None

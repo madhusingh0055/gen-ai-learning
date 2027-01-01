@@ -12,7 +12,10 @@ from __future__ import annotations
 import math
 import sys
 
+from rag_service.context_builder import build_context
 from rag_service.embeddings import embed_text, print_embedding_summary
+from rag_service.pipeline import compare_normal_vs_rag, rag_pipeline, validate_citations
+from rag_service.prompts import build_rag_prompt
 from rag_service.semantic_search import compare_search
 from rag_service.similarity import (
     cosine_similarity,
@@ -89,6 +92,60 @@ def demo_qdrant_concepts_offline() -> None:
     print("Filter (MatchAny should + must_not):", f_multi)
 
 
+def demo_rag_offline() -> None:
+    """Demonstrate context building, size limiting, and citation validation offline."""
+    print("\n=== 2c. RAG Context Builder & Citation Validation (Offline) ===")
+    sample_docs = [
+        {
+            "document_id": "D001",
+            "title": "Duplicate payment policy",
+            "category": "refund",
+            "content": "Customers charged twice may request a full refund for the duplicate transaction.",
+            "score": 0.91,
+        },
+        {
+            "document_id": "D003",
+            "title": "Refund processing timeline",
+            "category": "refund",
+            "content": "Approved refunds are returned within 5 to 10 business days.",
+            "score": 0.82,
+        },
+    ]
+    ctx, included = build_context(sample_docs, max_chars=220)
+    print(f"Context (max_chars=220) included {[d['document_id'] for d in included]}:\n{ctx}")
+    print("\nRAG prompt preview:\n", build_rag_prompt("I was charged twice.", ctx)[:280], "...")
+    val = validate_citations("You can request a refund [D001] within days [D999].", included)
+    print("Citation validation:", {
+        "cited": [s["document_id"] for s in val["cited_sources"]],
+        "unsupported": val["unsupported_citations"],
+    })
+
+
+RAG_TEST_QUESTIONS = [
+    "What is your refund policy?",
+    "I was charged twice. Can I get my money back?",
+    "How do I reset my password?",
+    "How can I cancel my subscription?",
+    "What is included in the Pro plan?",
+    "My application keeps crashing. What should I do?",
+    "Does CloudDesk offer cryptocurrency payments?",
+    "Who is the president of France?",
+]
+
+
+def demo_live_rag() -> None:
+    """Run all 8 RAG experiment questions (uses Qdrant by default)."""
+    print("\n=== 6. Live RAG Experiments ===")
+    for q in RAG_TEST_QUESTIONS:
+        print(f"\nQ: {q}")
+        res = rag_pipeline(q, top_k=3, score_threshold=0.3)
+        print("A:", res["answer"])
+        print("Sources:", [(s["document_id"], s["score"]) for s in res["sources"]])
+        print("Unsupported citations:", res["unsupported_citations"])
+    print("\nComparison (normal vs RAG):")
+    print(compare_normal_vs_rag("Does CloudDesk offer cryptocurrency payments?", top_k=3))
+
+
 def demo_live_experiments() -> None:
     """Run live NVIDIA NIM embedding experiments and keyword vs. semantic comparison."""
     print("\n=== 3. Single Embedding Preview ===")
@@ -117,7 +174,10 @@ def demo_live_experiments() -> None:
 if __name__ == "__main__":
     demo_math_offline()
     demo_qdrant_concepts_offline()
-    if "--live" in sys.argv:
+    demo_rag_offline()
+    if "--live-rag" in sys.argv:
+        demo_live_rag()
+    elif "--live" in sys.argv:
         demo_live_experiments()
     else:
         print("\nTip: Run with --live after setting NVIDIA_EMBEDDING_MODEL in .env.")
