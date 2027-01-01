@@ -1,0 +1,47 @@
+[
+  {
+    "id": "ref_001",
+    "customer_id": "cust_001",
+    "payment_id": "pay_004",
+    "amount": 49.0,
+    "reason": "Duplicate charge for billing period 2026-12",
+    "status": "pending",
+    "created_at": "2026-12-02T11:20:00Z"
+  },
+  {
+    "id": "ref_002",
+    "customer_id": "cust_004",
+    "payment_id": "pay_013",
+    "amount": 49.0,
+    "reason": "Duplicate payment processed for November 2026",
+    "status": "approved",
+    "created_at": "2026-11-06T09:45:00Z"
+  },
+  {
+    "id": "ref_003",
+    "customer_id": "cust_003",
+    "payment_id": "pay_008",
+    "amount": 199.0,
+    "reason": "Accidental annual seat renewal",
+    "status": "processed",
+    "created_at": "2026-10-08T15:10:00Z"
+  },
+  {
+    "id": "ref_004",
+    "customer_id": "cust_006",
+    "payment_id": "pay_018",
+    "amount": 99.5,
+    "reason": "Partial service outage credit for November 2026",
+    "status": "pending",
+    "created_at": "2026-11-18T14:05:00Z"
+  },
+  {
+    "id": "ref_005",
+    "customer_id": "cust_008",
+    "payment_id": "pay_022",
+    "amount": 49.0,
+    "reason": "Requested outside 30-day refund window",
+    "status": "rejected",
+    "created_at": "2026-12-10T10:30:00Z"
+  }
+]

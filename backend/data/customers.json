@@ -1,0 +1,72 @@
+[
+  {
+    "id": "cust_001",
+    "name": "Aarav Mehta",
+    "email": "aarav.mehta@example.com",
+    "subscription_plan": "pro",
+    "status": "active"
+  },
+  {
+    "id": "cust_002",
+    "name": "Priya Nair",
+    "email": "priya.nair@example.com",
+    "subscription_plan": "basic",
+    "status": "active"
+  },
+  {
+    "id": "cust_003",
+    "name": "Liam Carter",
+    "email": "liam.carter@example.com",
+    "subscription_plan": "enterprise",
+    "status": "active"
+  },
+  {
+    "id": "cust_004",
+    "name": "Sofia Alvarez",
+    "email": "sofia.alvarez@example.com",
+    "subscription_plan": "pro",
+    "status": "active"
+  },
+  {
+    "id": "cust_005",
+    "name": "Noah Patel",
+    "email": "noah.patel@example.com",
+    "subscription_plan": "basic",
+    "status": "inactive"
+  },
+  {
+    "id": "cust_006",
+    "name": "Maya Lin",
+    "email": "maya.lin@example.com",
+    "subscription_plan": "enterprise",
+    "status": "active"
+  },
+  {
+    "id": "cust_007",
+    "name": "Ethan Brooks",
+    "email": "ethan.brooks@example.com",
+    "subscription_plan": "free",
+    "status": "inactive"
+  },
+  {
+    "id": "cust_008",
+    "name": "Zoe Kim",
+    "email": "zoe.kim@example.com",
+    "subscription_plan": "pro",
+    "status": "active"
+  },
+  {
+    "id": "cust_009",
+    "name": "Lucas Rossi",
+    "email": "lucas.rossi@example.com",
+    "subscription_plan": "basic",
+    "status": "inactive"
+  },
+  {
+    "id": "cust_010",
+    "name": "Hannah Grant",
+    "email": "hannah.grant@example.com",
+    "subscription_plan": "enterprise",
+    "status": "active"
+  }
+]

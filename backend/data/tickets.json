@@ -1,0 +1,102 @@
+[
+  {
+    "id": "tkt_001",
+    "customer_id": "cust_001",
+    "subject": "Charged twice in December",
+    "description": "I see two $49 charges on December 1 (pay_003 and pay_004). Please refund the duplicate.",
+    "category": "billing",
+    "priority": "high",
+    "status": "open",
+    "created_at": "2026-12-01T14:00:00Z"
+  },
+  {
+    "id": "tkt_002",
+    "customer_id": "cust_002",
+    "subject": "December renewal payment failed",
+    "description": "My December payment failed even though my card is valid. Please advise.",
+    "category": "billing",
+    "priority": "medium",
+    "status": "open",
+    "created_at": "2026-12-03T09:15:00Z"
+  },
+  {
+    "id": "tkt_003",
+    "customer_id": "cust_003",
+    "subject": "Confirm refund processed for October",
+    "description": "Checking whether refund ref_003 has been settled back to our corporate card.",
+    "category": "billing",
+    "priority": "low",
+    "status": "resolved",
+    "created_at": "2026-10-12T11:30:00Z"
+  },
+  {
+    "id": "tkt_004",
+    "customer_id": "cust_004",
+    "subject": "Status of approved duplicate refund",
+    "description": "My November duplicate charge refund (ref_002) was approved—when will it arrive?",
+    "category": "billing",
+    "priority": "medium",
+    "status": "in_progress",
+    "created_at": "2026-11-10T16:20:00Z"
+  },
+  {
+    "id": "tkt_005",
+    "customer_id": "cust_005",
+    "subject": "Unable to reactivate account",
+    "description": "I want to resume my basic subscription after my October payment failed.",
+    "category": "account",
+    "priority": "medium",
+    "status": "open",
+    "created_at": "2026-12-12T10:05:00Z"
+  },
+  {
+    "id": "tkt_006",
+    "customer_id": "cust_006",
+    "subject": "Requesting outage SLA credit",
+    "description": "Following up on partial refund ref_004 for the November API downtime.",
+    "category": "technical",
+    "priority": "urgent",
+    "status": "in_progress",
+    "created_at": "2026-11-19T08:45:00Z"
+  },
+  {
+    "id": "tkt_007",
+    "customer_id": "cust_007",
+    "subject": "Export account data before closing",
+    "description": "Need a copy of my historical invoices before remaining on the free plan.",
+    "category": "account",
+    "priority": "low",
+    "status": "closed",
+    "created_at": "2026-10-01T13:10:00Z"
+  },
+  {
+    "id": "tkt_008",
+    "customer_id": "cust_008",
+    "subject": "Refund rejection appeal",
+    "description": "Requesting a review of rejected refund ref_005 for October billing.",
+    "category": "billing",
+    "priority": "medium",
+    "status": "open",
+    "created_at": "2026-12-11T17:00:00Z"
+  },
+  {
+    "id": "tkt_009",
+    "customer_id": "cust_009",
+    "subject": "Two failed payment alerts",
+    "description": "Account was marked inactive after October and November card declines.",
+    "category": "billing",
+    "priority": "high",
+    "status": "closed",
+    "created_at": "2026-11-15T12:25:00Z"
+  },
+  {
+    "id": "tkt_010",
+    "customer_id": "cust_010",
+    "subject": "Update invoice billing email",
+    "description": "Please send monthly enterprise receipts to finance@hannahgrant.example.com.",
+    "category": "general",
+    "priority": "low",
+    "status": "resolved",
+    "created_at": "2026-12-20T09:50:00Z"
+  }
+]
