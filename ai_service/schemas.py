@@ -1032,3 +1032,50 @@ class LangGraphAdvancedSupportRequest(BaseModel):
     customer_id: Optional[str] = None
     payment_id: Optional[str] = None
     max_iterations: int = Field(default=2, ge=1, le=3)
+
+
+class ThreadCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(default="New CloudDesk Support Thread", max_length=120)
+    customer_id: Optional[str] = None
+    thread_id: Optional[str] = None
+
+
+class ThreadChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["My name is Rahul and I was charged twice."])
+    customer_id: Optional[str] = None
+    use_llm: bool = False
+
+
+class ThreadStateUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    customer_id: Optional[str] = None
+    intent: Optional[str] = None
+    active_issue: Optional[str] = None
+    as_node: Optional[str] = None
+
+
+class ThreadReplayRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    checkpoint_id: str = Field(min_length=1)
+
+
+class ThreadBranchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    new_intent: str = Field(default="refund")
+    checkpoint_id: Optional[str] = None
+    as_node: str = Field(default="classify")
+
+
+class CustomerMemoryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(min_length=1, examples=["language"])
+    value: dict[str, Any] = Field(examples=[{"preferred": "English"}])
+    category: str = Field(default="preferences")

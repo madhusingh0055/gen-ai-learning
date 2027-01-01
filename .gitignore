@@ -23,5 +23,6 @@ __pycache__/
 **/qdrant_data/
 **/index_store/
 **/uploads/
+**/langgraph_service/data/
 .DS_Store
 Thumbs.db

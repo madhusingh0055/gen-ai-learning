@@ -37,6 +37,26 @@ from langgraph_service.advanced import (
     run_parallel_graph,
     run_subgraph,
 )
+from langgraph_service.persistence import (
+    branch_from_checkpoint,
+    close_sqlite_checkpointer,
+    create_thread,
+    delete_customer_memory,
+    delete_thread_checkpoints,
+    delete_thread_metadata,
+    get_checkpoint_history,
+    get_customer_memory,
+    get_sqlite_checkpointer,
+    get_thread_state,
+    list_threads,
+    put_customer_memory,
+    replay_from_checkpoint,
+    reset_cached_persistent_graph,
+    run_persistent_chat,
+    run_recovery_demo,
+    update_thread_state,
+    validate_thread_id,
+)
 from langgraph_service import (
     build_basic_graph,
     build_conditional_graph,
@@ -149,6 +169,7 @@ from schemas import (
     ContextualIndexRequest,
     ContextualizeQueryRequest,
     CorrectiveRagRequest,
+    CustomerMemoryRequest,
     DocumentChunkRequest,
     DocumentChunkResponse,
     DocumentIndexResponse,
@@ -208,6 +229,11 @@ from schemas import (
     SparseSearchRequest,
     SparseSearchResponse,
     TermInfoResponse,
+    ThreadBranchRequest,
+    ThreadChatRequest,
+    ThreadCreateRequest,
+    ThreadReplayRequest,
+    ThreadStateUpdateRequest,
     ToolChatRequest,
     ToolChatResponse,
     ToolUsed,
@@ -228,8 +254,10 @@ from schemas import (
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     yield
-    # Cleanly close persistent local Qdrant storage on shutdown.
+    # Cleanly close persistent local Qdrant and SQLite checkpoint storage on shutdown.
     close_qdrant_client()
+    reset_cached_persistent_graph()
+    close_sqlite_checkpointer()
 
 
 app = FastAPI(
@@ -2292,3 +2320,172 @@ def langgraph_advanced_visualize_endpoint(graph_name: str) -> dict:
         }
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/threads", tags=["LangGraph Persistence"])
+def langgraph_create_thread_endpoint(payload: ThreadCreateRequest) -> dict:
+    """Create a new conversation thread in the local JSON registry."""
+    try:
+        return create_thread(
+            title=payload.title,
+            customer_id=payload.customer_id,
+            thread_id=payload.thread_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/threads", tags=["LangGraph Persistence"])
+def langgraph_list_threads_endpoint() -> dict:
+    """List local demonstration threads."""
+    threads = list_threads()
+    return {
+        "count": len(threads),
+        "threads": threads,
+        "security_note": "thread_id isolates state only; it is not authentication or authorization.",
+    }
+
+
+@app.post("/langgraph/threads/{thread_id}/chat", tags=["LangGraph Persistence"])
+def langgraph_thread_chat_endpoint(thread_id: str, payload: ThreadChatRequest) -> dict:
+    """Continue a persistent SQLite-backed support conversation."""
+    try:
+        return run_persistent_chat(
+            thread_id,
+            payload.message,
+            customer_id=payload.customer_id,
+            use_llm=payload.use_llm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/threads/{thread_id}/state", tags=["LangGraph Persistence"])
+def langgraph_thread_state_endpoint(thread_id: str) -> dict:
+    """Return sanitized current StateSnapshot for a thread."""
+    try:
+        return get_thread_state(thread_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/threads/{thread_id}/history", tags=["LangGraph Persistence"])
+def langgraph_thread_history_endpoint(thread_id: str, limit: int = 20) -> dict:
+    """Return checkpoint lineage (newest first) for a thread."""
+    try:
+        return get_checkpoint_history(thread_id, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/threads/{thread_id}/state", tags=["LangGraph Persistence"])
+def langgraph_update_thread_state_endpoint(thread_id: str, payload: ThreadStateUpdateRequest) -> dict:
+    """Apply an allowlisted manual state update (local dev debugging)."""
+    updates = {
+        k: v
+        for k, v in (
+            ("customer_id", payload.customer_id),
+            ("intent", payload.intent),
+            ("active_issue", payload.active_issue),
+        )
+        if v is not None
+    }
+    if not updates:
+        raise HTTPException(status_code=400, detail="Provide at least one allowlisted field to update.")
+    try:
+        return update_thread_state(thread_id, updates, as_node=payload.as_node)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/threads/{thread_id}/replay", tags=["LangGraph Persistence"])
+def langgraph_replay_endpoint(thread_id: str, payload: ThreadReplayRequest) -> dict:
+    """Replay downstream execution starting from a chosen historical checkpoint."""
+    try:
+        return replay_from_checkpoint(thread_id, payload.checkpoint_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/threads/{thread_id}/branch", tags=["LangGraph Persistence"])
+def langgraph_branch_endpoint(thread_id: str, payload: ThreadBranchRequest) -> dict:
+    """Create a forked branch from a historical checkpoint and compare outcomes."""
+    try:
+        return branch_from_checkpoint(
+            thread_id,
+            new_intent=payload.new_intent,
+            checkpoint_id=payload.checkpoint_id,
+            as_node=payload.as_node,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.delete("/langgraph/threads/{thread_id}", tags=["LangGraph Persistence"])
+def langgraph_delete_thread_endpoint(thread_id: str) -> dict:
+    """Delete thread metadata and its SQLite checkpoints."""
+    try:
+        tid = validate_thread_id(thread_id)
+        cp_deleted = delete_thread_checkpoints(get_sqlite_checkpointer(), tid)
+        meta_deleted = delete_thread_metadata(tid)
+        return {
+            "thread_id": tid,
+            "checkpoints_deleted": cp_deleted,
+            "metadata_deleted": meta_deleted,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/persistence/recovery-demo", tags=["LangGraph Persistence"])
+def langgraph_recovery_demo_endpoint() -> dict:
+    """Demonstrate controlled failure followed by checkpoint-based resume."""
+    return run_recovery_demo(checkpointer=get_sqlite_checkpointer())
+
+
+@app.post("/langgraph/memory/{customer_id}", tags=["LangGraph Persistence"])
+def langgraph_put_memory_endpoint(customer_id: str, payload: CustomerMemoryRequest) -> dict:
+    """Store synthetic cross-thread customer memory in InMemoryStore."""
+    try:
+        return put_customer_memory(
+            customer_id,
+            payload.key,
+            payload.value,
+            category=payload.category,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/langgraph/memory/{customer_id}", tags=["LangGraph Persistence"])
+def langgraph_get_memory_endpoint(
+    customer_id: str,
+    key: str | None = None,
+    category: str = "preferences",
+) -> dict:
+    """Retrieve synthetic cross-thread customer memory."""
+    try:
+        return get_customer_memory(customer_id, key=key, category=category)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/langgraph/memory/{customer_id}/{key}", tags=["LangGraph Persistence"])
+def langgraph_delete_memory_endpoint(
+    customer_id: str,
+    key: str,
+    category: str = "preferences",
+) -> dict:
+    """Delete a synthetic customer memory entry."""
+    try:
+        return delete_customer_memory(customer_id, key, category=category)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

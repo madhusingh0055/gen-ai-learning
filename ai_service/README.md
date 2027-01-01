@@ -547,3 +547,29 @@ Run offline advanced LangGraph demos:
 ```bash
 python -m langgraph_service.advanced.examples
 ```
+
+### LangGraph Persistence, Checkpointing & Memory
+
+New endpoints under `langgraph_service/persistence/` (SQLite checkpointing via `langgraph-checkpoint-sqlite`, UUID threads, `StateSnapshot`, history, replay, time-travel branching, durable recovery, and `InMemoryStore` long-term memory):
+
+- `POST /langgraph/threads` — create conversation thread
+- `GET /langgraph/threads` — list local demonstration threads
+- `POST /langgraph/threads/{thread_id}/chat` — continue persistent SQLite conversation
+- `GET /langgraph/threads/{thread_id}/state` — return sanitized `StateSnapshot`
+- `GET /langgraph/threads/{thread_id}/history` — return checkpoint lineage
+- `POST /langgraph/threads/{thread_id}/state` — apply allowlisted state update (local dev)
+- `POST /langgraph/threads/{thread_id}/replay` — replay from selected historical checkpoint
+- `POST /langgraph/threads/{thread_id}/branch` — fork a checkpoint with corrected intent
+- `DELETE /langgraph/threads/{thread_id}` — delete thread metadata and checkpoints
+- `POST /langgraph/persistence/recovery-demo` — controlled failure + checkpoint resume demo
+- `POST /langgraph/memory/{customer_id}` — store synthetic customer memory (`InMemoryStore`)
+- `GET /langgraph/memory/{customer_id}` — retrieve customer memory across threads
+- `DELETE /langgraph/memory/{customer_id}/{key}` — delete a customer memory entry
+
+*(A `thread_id` is NOT authentication or authorization; use synthetic data only. `InMemoryStore` resets on restart.)*
+
+Run offline persistence demos:
+
+```bash
+python -m langgraph_service.persistence.examples
+```
