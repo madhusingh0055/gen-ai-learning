@@ -428,3 +428,82 @@ class RagDebugResponse(BaseModel):
     generation_time_ms: float
     total_time_ms: float
     token_usage: Optional[dict[str, int]] = None
+
+
+ChunkingStrategyLiteral = Literal[
+    "fixed", "word", "sentence", "recursive", "markdown", "token", "semantic"
+]
+
+
+class DocumentUploadResponse(BaseModel):
+    document_id: str
+    original_filename: str
+    stored_filename: str
+    file_type: str
+    size_bytes: int
+
+
+class DocumentChunkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=1, examples=["D001"])
+    strategy: ChunkingStrategyLiteral = "recursive"
+    chunk_size: int = Field(default=500, ge=10, le=10000)
+    chunk_overlap: int = Field(default=100, ge=0, le=5000)
+
+
+class DocumentChunkResponse(BaseModel):
+    document_id: str
+    filename: str
+    strategy: ChunkingStrategyLiteral
+    chunk_size: int
+    chunk_overlap: int
+    content_hash: str
+    chunk_count: int
+    avg_chunk_size: float
+    min_chunk_size: int
+    max_chunk_size: int
+    total_characters: int
+    latency_ms: float
+    chunks: list[dict[str, Any]]
+
+
+class DocumentIndexResponse(BaseModel):
+    collection: str
+    document_id: str
+    strategy: ChunkingStrategyLiteral
+    chunk_size: int
+    chunk_overlap: int
+    content_hash: str
+    chunks_indexed: int
+    total_points_in_collection: int
+    dimensions: int
+
+
+class CompareChunkingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=1, examples=["D002"])
+    strategies: Optional[list[ChunkingStrategyLiteral]] = None
+    chunk_size: int = Field(default=500, ge=10, le=10000)
+    chunk_overlap: int = Field(default=100, ge=0, le=5000)
+
+
+class CompareChunkingResponse(BaseModel):
+    document_id: str
+    chunk_size: int
+    chunk_overlap: int
+    comparisons: list[dict[str, Any]]
+
+
+class RagCompareChunkingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["What happens if I am charged twice?"])
+    collections: list[str] = Field(min_length=1)
+    top_k: int = Field(default=3, ge=1, le=20)
+
+
+class RagCompareChunkingResponse(BaseModel):
+    question: str
+    results: list[dict[str, Any]]

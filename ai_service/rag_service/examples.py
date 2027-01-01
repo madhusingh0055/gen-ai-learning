@@ -14,6 +14,14 @@ import sys
 
 from rag_service.context_builder import build_context
 from rag_service.embeddings import embed_text, print_embedding_summary
+from rag_service.ingestion.cleaner import compare_cleaning
+from rag_service.ingestion.loaders import load_document
+from rag_service.ingestion.pipeline import (
+    DOCUMENT_REGISTRY,
+    KNOWLEDGE_DIR,
+    chunk_document,
+    compare_chunking_strategies,
+)
 from rag_service.pipeline import compare_normal_vs_rag, rag_pipeline, validate_citations
 from rag_service.prompts import build_rag_prompt
 from rag_service.semantic_search import compare_search
@@ -133,6 +141,36 @@ RAG_TEST_QUESTIONS = [
 ]
 
 
+def demo_ingestion_offline() -> None:
+    """Demonstrate PDF/MD/TXT loading, cleaning, and chunk-size/overlap experiments."""
+    print("\n=== 2d. Document Ingestion & Chunking Experiments (Offline) ===")
+    pdf_records = load_document(KNOWLEDGE_DIR / DOCUMENT_REGISTRY["D001"], document_id="D001")
+    print(f"Loaded refund_policy.pdf: {len(pdf_records)} pages, page1 chars={len(pdf_records[0]['content'])}")
+
+    clean_stats = compare_cleaning("  Hello   world  \r\n\r\n\r\n  1. Rule   one.  ")
+    print("Cleaning stats:", {k: clean_stats[k] for k in ("original_chars", "cleaned_chars", "chars_removed")})
+
+    cmp_res = compare_chunking_strategies("D002", chunk_size=500, chunk_overlap=100)
+    print("\nStrategy comparison on D002 (subscription_policy.md):")
+    for row in cmp_res["comparisons"]:
+        print(
+            f"  {row['strategy']:10s} -> chunks={row['chunk_count']:2d}, "
+            f"avg={row['avg_chunk_size']:6.1f}, min={row['min_chunk_size']:3d}, "
+            f"max={row['max_chunk_size']:3d}, ms={row['latency_ms']}"
+        )
+
+    print("\nCharacter chunk_size / overlap grid on D004 (billing_policy.md, recursive):")
+    for size in (100, 250, 500, 1000, 2000):
+        for overlap in (0, 50, 100, 200):
+            if overlap >= size:
+                continue
+            r = chunk_document("D004", strategy="recursive", chunk_size=size, chunk_overlap=overlap)
+            print(
+                f"  size={size:4d}, overlap={overlap:3d} -> "
+                f"chunks={r['chunk_count']:2d}, avg={r['avg_chunk_size']:6.1f}, total={r['total_characters']}"
+            )
+
+
 def demo_live_rag() -> None:
     """Run all 8 RAG experiment questions (uses Qdrant by default)."""
     print("\n=== 6. Live RAG Experiments ===")
@@ -175,6 +213,7 @@ if __name__ == "__main__":
     demo_math_offline()
     demo_qdrant_concepts_offline()
     demo_rag_offline()
+    demo_ingestion_offline()
     if "--live-rag" in sys.argv:
         demo_live_rag()
     elif "--live" in sys.argv:

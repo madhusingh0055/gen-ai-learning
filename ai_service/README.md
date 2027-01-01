@@ -37,6 +37,20 @@ ai_service/
 │   ├── generator.py
 │   ├── prompts.py
 │   ├── pipeline.py
+│   ├── ingestion/
+│   │   ├── __init__.py
+│   │   ├── loaders.py
+│   │   ├── cleaner.py
+│   │   ├── chunkers.py
+│   │   ├── metadata.py
+│   │   └── pipeline.py
+│   ├── knowledge/
+│   │   ├── refund_policy.pdf
+│   │   ├── subscription_policy.md
+│   │   ├── troubleshooting.txt
+│   │   ├── billing_policy.md
+│   │   ├── account_policy.md
+│   │   └── product_features.md
 │   ├── examples.py
 │   ├── documents.json
 │   └── qdrant_data/  (gitignored local persistent storage)
@@ -134,6 +148,11 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /rag/retrieve` — Retrieves matching docs without calling the chat model
 - `POST /rag/compare` — Compares ungrounded normal LLM answer vs. grounded RAG answer
 - `POST /rag/debug` — Returns full observable RAG trace (query, docs, context, prompt, answer, tokens, timings)
+- `POST /documents/upload` — Validates & stores uploaded PDF, Markdown, TXT, or JSON documents
+- `POST /documents/chunk` — Loads, cleans, and chunks a document with full chunk metadata
+- `POST /documents/index` — Chunks and indexes a document into a strategy-specific Qdrant collection (deleting obsolete chunks on reindex)
+- `POST /documents/compare-chunking` — Compares chunk count, min/avg/max size, total chars, latency, and sample chunks across strategies
+- `POST /rag/compare-chunking` — Runs the same question against multiple chunking-strategy collections
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -180,6 +199,14 @@ python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
   - `ef_search` / `hnsw_ef`: search depth during queries (higher = higher recall, slightly slower queries).
 - **Payload indexing:** Indexes metadata fields (like `category`) so filtered searches stay fast.
 - **Local-mode limitation:** `QdrantClient(path="./qdrant_data")` persists data locally with no Docker/cloud required, **but uses exact brute-force scans rather than server-side HNSW**. True ANN/HNSW benchmarks require Qdrant server mode.
+
+### Sample `POST /documents/chunk` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/documents/chunk" \
+  -H "Content-Type: application/json" \
+  -d '{"document_id": "D001", "strategy": "recursive", "chunk_size": 500, "chunk_overlap": 100}'
+```
 
 ### Sample `POST /rag/chat` Request
 

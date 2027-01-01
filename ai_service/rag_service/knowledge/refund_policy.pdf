@@ -1,0 +1,81 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 901 >>
+stream
+BT
+/F1 11 Tf
+50 750 Td
+15 TL
+(CloudDesk Refund Policy - Page 1) Tj
+T* () Tj
+T* (1. Standard Refund Eligibility) Tj
+T* (Customers on monthly paid plans \\(Basic, Pro, and Enterprise\\) may request a full) Tj
+T* (refund within 30 calendar days of the original billing date. Only payments with) Tj
+T* (status succeeded are eligible for refunds. Pending or failed payments cannot be) Tj
+T* (refunded because funds have not been permanently captured.) Tj
+T* () Tj
+T* (2. Duplicate Payments) Tj
+T* (Customers charged twice for the same billing period may request a full refund) Tj
+T* (for the duplicate transaction with no processing fee. Please include both payment) Tj
+T* (IDs \\(for example, pay_003 and pay_004\\) when submitting a duplicate charge inquiry.) Tj
+T* (To prevent double refunds, only one active refund request \\(pending, approved, or) Tj
+T* (processed\\) is allowed per payment ID.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 949 >>
+stream
+BT
+/F1 11 Tf
+50 750 Td
+15 TL
+(CloudDesk Refund Policy - Page 2) Tj
+T* () Tj
+T* (3. Refund Processing Timeline) Tj
+T* (Once a refund request is approved by billing support, funds are returned to the) Tj
+T* (original payment method within 5 to 10 business days. Bank posting times vary by) Tj
+T* (card issuer and country.) Tj
+T* () Tj
+T* (4. Exceptions and Non-Refundable Items) Tj
+T* (Refund requests submitted more than 30 days after the billing date are generally) Tj
+T* (declined unless required by law or caused by a verified duplicate charge or major) Tj
+T* (SLA outage. Downgrades take effect on the next billing cycle and do not generate) Tj
+T* (automatic prorated refunds for unused days in the current period.) Tj
+T* () Tj
+T* (5. How to Request a Refund) Tj
+T* (Open a billing support ticket with your customer ID, payment ID, and reason for) Tj
+T* (the request. Rejected refund requests may be appealed by opening a follow-up ticket.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000001143 00000 n 
+0000001269 00000 n 
+0000002269 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+2395
+%%EOF

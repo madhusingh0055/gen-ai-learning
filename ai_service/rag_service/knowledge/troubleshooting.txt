@@ -1,0 +1,26 @@
+CloudDesk Technical Troubleshooting Guide
+
+1. Desktop Application Crashes
+If the CloudDesk desktop app keeps crashing or closing unexpectedly on startup, follow these steps in order:
+1) Verify you are running the latest version of the CloudDesk client.
+2) Close all background instances and clear the local application cache folder.
+3) Restart the app and sign back in with your workspace credentials.
+4) If crashes continue, collect the latest crash log and open a technical ticket with priority "high".
+
+2. Login Page Errors and Cookie Conflicts
+When sign-in fails repeatedly despite valid credentials, browser state is the most common cause:
+- Clear cookies and site data for clouddesk.example.com.
+- Temporarily disable ad blockers or privacy extensions that block session cookies.
+- Retry in an incognito or private browser window.
+
+3. Account Locked After Failed Attempts
+For account safety, CloudDesk temporarily locks sign-in for 15 minutes after five consecutive failed login attempts. Wait for the cooldown period to expire before trying again, or use the Forgot Password flow to reset credentials immediately.
+
+4. Slow Dashboard Loading and High Latency
+If dashboards load slowly or API requests time out:
+- Check your local internet connection and corporate proxy or VPN settings.
+- Confirm CloudDesk service status on the public status page.
+- Export large reports during off-peak hours if your workspace holds more than 50,000 tickets.
+
+5. Mobile App Sync Issues
+When tickets stop refreshing on the CloudDesk mobile app, pull down on the ticket list to trigger a manual sync. If stale data persists, sign out, force-close the app, reopen it, and sign back in.

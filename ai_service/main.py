@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from agent import run_agent
@@ -27,6 +27,14 @@ from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
 from rag_service.embeddings import embed_text
 from rag_service.indexing import compare_bruteforce_vs_qdrant, index_documents
+from rag_service.ingestion.loaders import DocumentLoadError
+from rag_service.ingestion.pipeline import (
+    chunk_document,
+    compare_chunking_strategies,
+    compare_rag_chunking,
+    index_document_chunks,
+    save_uploaded_file,
+)
 from rag_service.pipeline import compare_normal_vs_rag, rag_pipeline
 from rag_service.retriever import retrieve_documents
 from rag_service.semantic_search import compare_search, keyword_search, semantic_search
@@ -51,8 +59,14 @@ from schemas import (
     BenchmarkResponse,
     ClassificationResult,
     ClassifyRequest,
+    CompareChunkingRequest,
+    CompareChunkingResponse,
     CompareSearchResponse,
     ComplaintAnalysisResponse,
+    DocumentChunkRequest,
+    DocumentChunkResponse,
+    DocumentIndexResponse,
+    DocumentUploadResponse,
     EmbeddingRequest,
     EmbeddingResponse,
     KeywordSearchResponse,
@@ -64,6 +78,8 @@ from schemas import (
     LangChainToolsResponse,
     ParallelAnalysisResponse,
     RagChatResponse,
+    RagCompareChunkingRequest,
+    RagCompareChunkingResponse,
     RagCompareResponse,
     RagDebugResponse,
     RagRequest,
@@ -770,3 +786,92 @@ def rag_debug(payload: RagRequest) -> RagDebugResponse:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return RagDebugResponse(**result)
+
+
+@app.post("/documents/upload", response_model=DocumentUploadResponse, tags=["Document Ingestion"])
+async def upload_document(file: UploadFile = File(...)) -> DocumentUploadResponse:
+    """Validate and safely store an uploaded PDF, Markdown, TXT, or JSON document."""
+    filename = file.filename or ""
+    content = await file.read()
+    try:
+        saved = save_uploaded_file(filename, content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return DocumentUploadResponse(**saved)
+
+
+@app.post("/documents/chunk", response_model=DocumentChunkResponse, tags=["Document Ingestion"])
+def chunk_single_document(payload: DocumentChunkRequest) -> DocumentChunkResponse:
+    """Load, clean, chunk, and attach metadata for a document."""
+    try:
+        result = chunk_document(
+            payload.document_id,
+            strategy=payload.strategy,
+            chunk_size=payload.chunk_size,
+            chunk_overlap=payload.chunk_overlap,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (DocumentLoadError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return DocumentChunkResponse(**result)
+
+
+@app.post("/documents/index", response_model=DocumentIndexResponse, tags=["Document Ingestion"])
+def index_single_document(payload: DocumentChunkRequest) -> DocumentIndexResponse:
+    """Chunk and index a document into a strategy-specific Qdrant collection."""
+    try:
+        result = index_document_chunks(
+            payload.document_id,
+            strategy=payload.strategy,
+            chunk_size=payload.chunk_size,
+            chunk_overlap=payload.chunk_overlap,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (DocumentLoadError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return DocumentIndexResponse(**result)
+
+
+@app.post("/documents/compare-chunking", response_model=CompareChunkingResponse, tags=["Document Ingestion"])
+def compare_chunking(payload: CompareChunkingRequest) -> CompareChunkingResponse:
+    """Compare multiple chunking strategies on the same document."""
+    try:
+        result = compare_chunking_strategies(
+            payload.document_id,
+            strategies=payload.strategies,
+            chunk_size=payload.chunk_size,
+            chunk_overlap=payload.chunk_overlap,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (DocumentLoadError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return CompareChunkingResponse(**result)
+
+
+@app.post("/rag/compare-chunking", response_model=RagCompareChunkingResponse, tags=["RAG"])
+def rag_compare_chunking(payload: RagCompareChunkingRequest) -> RagCompareChunkingResponse:
+    """Run the same question against collections built with different chunking strategies."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = compare_rag_chunking(
+            clean_message,
+            collections=payload.collections,
+            top_k=payload.top_k,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return RagCompareChunkingResponse(**result)
