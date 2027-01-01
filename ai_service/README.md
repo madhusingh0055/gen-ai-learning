@@ -19,6 +19,8 @@ ai_service/
 │   ├── model.py
 │   ├── prompts.py
 │   ├── chains.py
+│   ├── runnables.py
+│   ├── workflows.py
 │   └── examples.py
 ├── config.py
 ├── .env
@@ -91,6 +93,10 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /langchain/classify` — Intent classification via LCEL + `PydanticOutputParser` (reusing `ClassificationResult`)
 - `POST /langchain/summarize` — Concise complaint summarization via LCEL
 - `POST /langchain/batch` — Batch execution over multiple messages via `.batch()`
+- `POST /langchain/analyze` — Full complaint analysis workflow (`normalize` → `RunnablePassthrough` → `RunnableParallel` → `RunnableBranch` → specialized reply)
+- `POST /langchain/parallel` — Runs classification, sentiment, and summarization concurrently via `RunnableParallel`
+- `POST /langchain/route` — Classifies intent and deterministically routes to a specialized chain (`billing`, `refund`, `account`, `technical`, `general`)
+- `POST /langchain/benchmark` — Benchmarks actual sequential vs. parallel execution latency
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -125,6 +131,14 @@ Run standalone LangChain concept examples:
 ```bash
 python -m langchain_service.examples          # offline concepts
 python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
+```
+
+### Sample `POST /langchain/analyze` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/langchain/analyze" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "I paid for my subscription twice and still cannot access my account."}'
 ```
 
 ### Sample `POST /chat/agent` Request

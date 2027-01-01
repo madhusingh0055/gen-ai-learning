@@ -11,18 +11,28 @@ from langchain_service.chains import (
     run_support_batch as run_lc_support_batch,
     run_support_chat as run_lc_support_chat,
 )
+from langchain_service.workflows import (
+    benchmark_sequential_vs_parallel as run_lc_benchmark,
+    run_complaint_analysis as run_lc_analyze,
+    run_parallel_analysis as run_lc_parallel,
+    run_routed_response as run_lc_route,
+)
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
 from schemas import (
     AgentRequest,
     AgentResponse,
     AgentTraceStep,
+    BenchmarkResponse,
     ClassificationResult,
     ClassifyRequest,
+    ComplaintAnalysisResponse,
     LangChainBatchRequest,
     LangChainBatchResponse,
     LangChainMessageRequest,
     LangChainTextResponse,
+    ParallelAnalysisResponse,
+    RouteResponse,
     ToolChatRequest,
     ToolChatResponse,
     ToolUsed,
@@ -290,3 +300,71 @@ def langchain_batch(payload: LangChainBatchRequest) -> LangChainBatchResponse:
         raise HTTPException(status_code=502, detail=f"LangChain batch error: {exc}") from exc
 
     return LangChainBatchResponse(responses=responses)
+
+
+@app.post("/langchain/analyze", response_model=ComplaintAnalysisResponse, tags=["LangChain"])
+def langchain_analyze(payload: LangChainMessageRequest) -> ComplaintAnalysisResponse:
+    """Full workflow: normalize -> preserve -> parallel analysis -> branch -> reply."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_lc_analyze(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LangChain workflow error: {exc}") from exc
+
+    return ComplaintAnalysisResponse(**result)
+
+
+@app.post("/langchain/parallel", response_model=ParallelAnalysisResponse, tags=["LangChain"])
+def langchain_parallel(payload: LangChainMessageRequest) -> ParallelAnalysisResponse:
+    """Execute classification, sentiment analysis, and summarization concurrently."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_lc_parallel(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LangChain parallel error: {exc}") from exc
+
+    return ParallelAnalysisResponse(**result)
+
+
+@app.post("/langchain/route", response_model=RouteResponse, tags=["LangChain"])
+def langchain_route(payload: LangChainMessageRequest) -> RouteResponse:
+    """Classify a message and route it to a specialized response chain via RunnableBranch."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_lc_route(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LangChain routing error: {exc}") from exc
+
+    return RouteResponse(**result)
+
+
+@app.post("/langchain/benchmark", response_model=BenchmarkResponse, tags=["LangChain"])
+def langchain_benchmark(payload: LangChainMessageRequest) -> BenchmarkResponse:
+    """Benchmark sequential vs. parallel execution of classification, sentiment, and summary."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_lc_benchmark(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LangChain benchmark error: {exc}") from exc
+
+    return BenchmarkResponse(**result)

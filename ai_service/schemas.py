@@ -155,3 +155,40 @@ class LangChainBatchRequest(BaseModel):
 
 class LangChainBatchResponse(BaseModel):
     responses: list[str]
+
+
+class ParallelAnalysisResponse(BaseModel):
+    message: str
+    intent: str
+    priority: str
+    sentiment: str
+    summary: str
+
+
+class RouteResponse(BaseModel):
+    message: str
+    intent: str
+    priority: str
+    route: str
+    response: str
+
+
+class ComplaintAnalysisResponse(BaseModel):
+    message: str
+    intent: str
+    sentiment: str
+    priority: str
+    summary: str
+    response: str
+    route: str
+
+
+class BenchmarkResponse(BaseModel):
+    message: str
+    sequential_ms: float
+    parallel_ms: float
+    speedup: float
+    results: dict[str, Any]
+    sequential_intent: str
+    sequential_sentiment: str
+    sequential_summary_preview: str
