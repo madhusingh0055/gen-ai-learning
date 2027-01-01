@@ -126,3 +126,32 @@ class AgentResponse(BaseModel):
     status: Literal["completed", "max_iterations_reached", "max_tool_executions_reached"]
     termination_reason: str
     trace: Optional[list[AgentTraceStep]] = None
+
+
+class LangChainMessageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["How can you help me?"])
+
+
+class LangChainTextResponse(BaseModel):
+    response: str
+
+
+class LangChainBatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[str] = Field(
+        min_length=1,
+        examples=[
+            [
+                "I forgot my password.",
+                "I want a refund.",
+                "My application is crashing.",
+            ]
+        ],
+    )
+
+
+class LangChainBatchResponse(BaseModel):
+    responses: list[str]

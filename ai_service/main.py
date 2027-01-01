@@ -5,6 +5,12 @@ from pydantic import BaseModel, Field
 
 from agent import run_agent
 from classifier import ClassificationError, classify_message
+from langchain_service.chains import (
+    run_classification as run_lc_classification,
+    run_summarization as run_lc_summarization,
+    run_support_batch as run_lc_support_batch,
+    run_support_chat as run_lc_support_chat,
+)
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
 from schemas import (
@@ -13,6 +19,10 @@ from schemas import (
     AgentTraceStep,
     ClassificationResult,
     ClassifyRequest,
+    LangChainBatchRequest,
+    LangChainBatchResponse,
+    LangChainMessageRequest,
+    LangChainTextResponse,
     ToolChatRequest,
     ToolChatResponse,
     ToolUsed,
@@ -211,3 +221,72 @@ def chat_with_agent(payload: AgentRequest) -> AgentResponse:
         termination_reason=result["termination_reason"],
         trace=trace,
     )
+
+
+@app.post("/langchain/chat", response_model=LangChainTextResponse, tags=["LangChain"])
+def langchain_chat(payload: LangChainMessageRequest) -> LangChainTextResponse:
+    """Customer support chat powered by an LCEL chain and ChatNVIDIA."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        text = run_lc_support_chat(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LangChain NIM error: {exc}") from exc
+
+    return LangChainTextResponse(response=text)
+
+
+@app.post("/langchain/classify", response_model=ClassificationResult, tags=["LangChain"])
+def langchain_classify(payload: LangChainMessageRequest) -> ClassificationResult:
+    """Intent classification powered by LCEL + PydanticOutputParser."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        return run_lc_classification(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"LangChain classification error: {exc}",
+        ) from exc
+
+
+@app.post("/langchain/summarize", response_model=LangChainTextResponse, tags=["LangChain"])
+def langchain_summarize(payload: LangChainMessageRequest) -> LangChainTextResponse:
+    """Summarize customer complaint text using an LCEL chain."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        text = run_lc_summarization(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LangChain NIM error: {exc}") from exc
+
+    return LangChainTextResponse(response=text)
+
+
+@app.post("/langchain/batch", response_model=LangChainBatchResponse, tags=["LangChain"])
+def langchain_batch(payload: LangChainBatchRequest) -> LangChainBatchResponse:
+    """Process multiple messages using LangChain's .batch() Runnable method."""
+    cleaned = [msg.strip() for msg in payload.messages]
+    if any(not msg for msg in cleaned):
+        raise HTTPException(status_code=400, detail="messages cannot contain empty items.")
+
+    try:
+        responses = run_lc_support_batch(cleaned)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LangChain batch error: {exc}") from exc
+
+    return LangChainBatchResponse(responses=responses)

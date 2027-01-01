@@ -14,6 +14,12 @@ ai_service/
 ├── schemas.py
 ├── tools.py
 ├── tool_registry.py
+├── langchain_service/
+│   ├── __init__.py
+│   ├── model.py
+│   ├── prompts.py
+│   ├── chains.py
+│   └── examples.py
 ├── config.py
 ├── .env
 ├── .env.example
@@ -81,6 +87,10 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /classify` — Classifies a single customer `message` into validated JSON (`intent`, `sub_intent`, `priority`, `sentiment`, `summary`, `requires_action`) independently of conversation memory (`temperature=0`, retries once on invalid JSON/schema)
 - `POST /chat/tools` — Native OpenAI-compatible LLM function calling connected to the Customer Support business backend (`http://127.0.0.1:8000`), single tool-execution round, supports multiple tool calls in one LLM turn
 - `POST /chat/agent` — Bounded ReAct-style autonomous investigation agent (`MAX_ITERATIONS=5`, `MAX_TOOL_EXECUTIONS=10`, duplicate call detection, timeouts, optional `include_trace`)
+- `POST /langchain/chat` — Customer support chat via LCEL (`customer_support_prompt | ChatNVIDIA | StrOutputParser`)
+- `POST /langchain/classify` — Intent classification via LCEL + `PydanticOutputParser` (reusing `ClassificationResult`)
+- `POST /langchain/summarize` — Concise complaint summarization via LCEL
+- `POST /langchain/batch` — Batch execution over multiple messages via `.batch()`
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -96,6 +106,26 @@ Swagger UI: http://127.0.0.1:8001/docs
 | `get_refund_details` | `GET /refunds/{refund_id}` |
 
 > **Note:** Start the business backend (`d:\Gen AI\backend`) on port `8000` before calling `POST /chat/tools`. Its sample data uses IDs like `cust_001`–`cust_010` and `pay_001`–`pay_030` (unknown IDs like `C999` cleanly return a `404` error dict to the LLM).
+
+## Native OpenAI SDK vs. LangChain Comparison
+
+| Concept | Native Implementation | LangChain Implementation |
+|---|---|---|
+| Client / model | `OpenAI(base_url=..., api_key=...)` | `ChatNVIDIA(model=..., api_key=..., base_url=...)` |
+| Messages | `{"role": "user", "content": "..."}` dicts | `SystemMessage`, `HumanMessage`, `AIMessage`, `ToolMessage` |
+| Prompts | Python f-strings / constants | `PromptTemplate`, `ChatPromptTemplate`, `MessagesPlaceholder` |
+| Output parsing | `json.loads()` + `ClassificationResult.model_validate()` | `StrOutputParser`, `JsonOutputParser`, `PydanticOutputParser`, `with_structured_output()` |
+| Composition | Sequential Python function calls | LCEL pipe operator: `prompt \| llm \| parser` |
+| Sync vs. async | Sync `client.post(...)` | `invoke()` (sync) and `ainvoke()` (async) |
+| Batching | Manual `for` loop per request | `chain.batch([...])` |
+| Streaming | Not implemented | `llm.stream(...)` yielding `AIMessageChunk` |
+
+Run standalone LangChain concept examples:
+
+```bash
+python -m langchain_service.examples          # offline concepts
+python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
+```
 
 ### Sample `POST /chat/agent` Request
 
