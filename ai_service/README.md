@@ -467,3 +467,23 @@ curl "http://127.0.0.1:8001/sessions/session-001/history"
 # Clear session history
 curl -X DELETE "http://127.0.0.1:8001/sessions/session-001"
 ```
+
+### Advanced Document Indexing & Retrieval Architectures
+
+New endpoints under `rag_service/advanced_indexing/` (isolated per-strategy Qdrant collections, or `"backend": "numpy"` when `cygrpc` is blocked locally on Windows):
+
+- `POST /index/parent-child` — index child chunks (400 chars, overlap 50) linked to parent blocks (2000 chars) in JSON
+- `POST /index/small-to-big` — index ordered small chunks (used by `flat` and `small_to_big`)
+- `POST /index/sentence-window` — index individual sentences with neighbor metadata
+- `POST /index/contextual` — generate cached contextual prefixes + dense & BM25 indexes (returns original content as evidence)
+- `POST /index/multi-vector` — index `original`, `title`, `summary`, and `hypothetical_question` vectors per section (fair `max` / `rrf` parent aggregation)
+- `POST /index/hierarchical` — build 3-level hierarchy (`L1` doc summary → `L2` section summary → `L3` original chunks)
+- `POST /search/architecture` — query any strategy (`flat`, `parent_child`, `small_to_big`, `sentence_window`, `contextual`, `multi_vector`, `hierarchical`)
+- `POST /search/architecture/compare` — compare all strategies side by side
+- `POST /rag/architecture` — run selected architecture + grounded cited answer generation
+
+Run offline architecture demos:
+
+```bash
+python -m rag_service.advanced_indexing.examples
+```

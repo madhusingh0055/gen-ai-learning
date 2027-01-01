@@ -57,6 +57,16 @@ from rag_service.query_transformation.pipeline import (
 )
 from rag_service.query_transformation.query_rewriter import rewrite_query_with_meta
 from rag_service.query_transformation.step_back import generate_step_back_query_with_meta
+from rag_service.advanced_indexing import (
+    AdvancedIndexingRetriever,
+    compare_architectures,
+    index_contextual,
+    index_hierarchical,
+    index_multi_vector,
+    index_parent_child,
+    index_sentence_window,
+    index_small_to_big,
+)
 from rag_service.retriever import retrieve_documents
 from rag_service.semantic_search import compare_search, keyword_search, semantic_search
 from rag_service.similarity import (
@@ -86,6 +96,9 @@ from schemas import (
     AgentRequest,
     AgentResponse,
     AgentTraceStep,
+    ArchitectureCompareRequest,
+    ArchitectureRagRequest,
+    ArchitectureSearchRequest,
     BM25SearchRequest,
     BenchmarkResponse,
     ClassificationResult,
@@ -95,6 +108,7 @@ from schemas import (
     CompareChunkingResponse,
     CompareSearchResponse,
     ComplaintAnalysisResponse,
+    ContextualIndexRequest,
     ContextualizeQueryRequest,
     DocumentChunkRequest,
     DocumentChunkResponse,
@@ -102,11 +116,13 @@ from schemas import (
     DocumentUploadResponse,
     EmbeddingRequest,
     EmbeddingResponse,
+    HierarchicalIndexRequest,
     HybridCompareResponse,
     HybridDebugResponse,
     HybridRagRequest,
     HybridSearchRequest,
     HybridSearchResponse,
+    IndexBuildRequest,
     KeywordSearchResponse,
     LangChainAgentResponse,
     LangChainBatchRequest,
@@ -114,7 +130,9 @@ from schemas import (
     LangChainMessageRequest,
     LangChainTextResponse,
     LangChainToolsResponse,
+    MultiVectorIndexRequest,
     ParallelAnalysisResponse,
+    ParentChildIndexRequest,
     QueryCompareRequest,
     QueryTransformRequest,
     RagChatResponse,
@@ -129,6 +147,7 @@ from schemas import (
     SemanticSearchResponse,
     SimilarityRequest,
     SimilarityResponse,
+    SmallToBigIndexRequest,
     SparseSearchRequest,
     SparseSearchResponse,
     TermInfoResponse,
@@ -1675,6 +1694,171 @@ def query_compare_endpoint(payload: QueryCompareRequest) -> dict:
             num_queries=payload.num_queries,
             top_k=payload.top_k,
             dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/index/parent-child", tags=["Advanced Indexing"])
+def index_parent_child_endpoint(payload: ParentChildIndexRequest) -> dict:
+    """Build the Parent-Child index (child vectors + parent JSON store)."""
+    try:
+        return index_parent_child(
+            parent_chunk_size=payload.parent_chunk_size,
+            child_chunk_size=payload.child_chunk_size,
+            child_chunk_overlap=payload.child_chunk_overlap,
+            force_reindex=payload.force_reindex,
+            backend=payload.backend,
+            document_ids=payload.document_ids,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/index/small-to-big", tags=["Advanced Indexing"])
+def index_small_to_big_endpoint(payload: SmallToBigIndexRequest) -> dict:
+    """Build the ordered small-chunk index used by flat and small_to_big strategies."""
+    try:
+        return index_small_to_big(
+            chunk_size=payload.chunk_size,
+            chunk_overlap=payload.chunk_overlap,
+            force_reindex=payload.force_reindex,
+            backend=payload.backend,
+            document_ids=payload.document_ids,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/index/sentence-window", tags=["Advanced Indexing"])
+def index_sentence_window_endpoint(payload: IndexBuildRequest) -> dict:
+    """Build the sentence-level index with positional neighbor metadata."""
+    try:
+        return index_sentence_window(
+            force_reindex=payload.force_reindex,
+            backend=payload.backend,
+            document_ids=payload.document_ids,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/index/contextual", tags=["Advanced Indexing"])
+def index_contextual_endpoint(payload: ContextualIndexRequest) -> dict:
+    """Generate contextual descriptions and build contextualized dense + BM25 indexes."""
+    try:
+        return index_contextual(
+            chunk_size=payload.chunk_size,
+            chunk_overlap=payload.chunk_overlap,
+            force_reindex=payload.force_reindex,
+            backend=payload.backend,
+            document_ids=payload.document_ids,
+            use_llm=payload.use_llm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/index/multi-vector", tags=["Advanced Indexing"])
+def index_multi_vector_endpoint(payload: MultiVectorIndexRequest) -> dict:
+    """Generate and index multiple representations (original, title, summary, questions)."""
+    try:
+        return index_multi_vector(
+            max_representations=payload.max_representations,
+            force_reindex=payload.force_reindex,
+            backend=payload.backend,
+            document_ids=payload.document_ids,
+            use_llm=payload.use_llm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/index/hierarchical", tags=["Advanced Indexing"])
+def index_hierarchical_endpoint(payload: HierarchicalIndexRequest) -> dict:
+    """Build the 3-level hierarchical document index (doc -> section -> chunk)."""
+    try:
+        return index_hierarchical(
+            chunk_size=payload.chunk_size,
+            chunk_overlap=payload.chunk_overlap,
+            force_reindex=payload.force_reindex,
+            backend=payload.backend,
+            document_ids=payload.document_ids,
+            use_llm=payload.use_llm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/architecture", tags=["Advanced Indexing"])
+def search_architecture_endpoint(payload: ArchitectureSearchRequest) -> dict:
+    """Retrieve using any supported indexing architecture."""
+    try:
+        return AdvancedIndexingRetriever().search(
+            payload.query,
+            strategy=payload.strategy,
+            top_k=payload.top_k,
+            expansion_size=payload.expansion_size,
+            window_size=payload.window_size,
+            representation_types=payload.representation_types,
+            aggregation=payload.aggregation,
+            top_docs=payload.top_docs,
+            top_sections=payload.top_sections,
+            allow_flat_fallback=payload.allow_flat_fallback,
+            backend=payload.backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/architecture/compare", tags=["Advanced Indexing"])
+def search_architecture_compare_endpoint(payload: ArchitectureCompareRequest) -> dict:
+    """Compare all supported document indexing and retrieval architectures."""
+    try:
+        return compare_architectures(
+            payload.query,
+            top_k=payload.top_k,
+            strategies=payload.strategies,
+            expansion_size=payload.expansion_size,
+            window_size=payload.window_size,
+            backend=payload.backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/architecture", tags=["RAG"])
+def rag_architecture_endpoint(payload: ArchitectureRagRequest) -> dict:
+    """Execute the selected indexing architecture and generate a grounded cited answer."""
+    try:
+        return AdvancedIndexingRetriever().run_rag(
+            payload.message,
+            strategy=payload.strategy,
+            top_k=payload.top_k,
+            expansion_size=payload.expansion_size,
+            window_size=payload.window_size,
+            representation_types=payload.representation_types,
+            aggregation=payload.aggregation,
+            max_context_chars=payload.max_context_chars,
+            backend=payload.backend,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

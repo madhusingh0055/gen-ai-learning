@@ -778,3 +778,100 @@ class QueryCompareRequest(BaseModel):
     num_queries: int = Field(default=3, ge=1, le=5)
     top_k: int = Field(default=5, ge=1, le=20)
     dense_backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+IndexingStrategyLiteral = Literal[
+    "flat",
+    "parent_child",
+    "small_to_big",
+    "sentence_window",
+    "contextual",
+    "multi_vector",
+    "hierarchical",
+]
+
+
+class IndexBuildRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    force_reindex: bool = False
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+    document_ids: Optional[list[str]] = None
+
+
+class ParentChildIndexRequest(IndexBuildRequest):
+    parent_chunk_size: int = Field(default=2000, ge=200, le=8000)
+    child_chunk_size: int = Field(default=400, ge=50, le=2000)
+    child_chunk_overlap: int = Field(default=50, ge=0, le=500)
+
+
+class SmallToBigIndexRequest(IndexBuildRequest):
+    chunk_size: int = Field(default=400, ge=50, le=2000)
+    chunk_overlap: int = Field(default=50, ge=0, le=500)
+
+
+class ContextualIndexRequest(IndexBuildRequest):
+    chunk_size: int = Field(default=400, ge=50, le=2000)
+    chunk_overlap: int = Field(default=50, ge=0, le=500)
+    use_llm: bool = True
+
+
+class MultiVectorIndexRequest(IndexBuildRequest):
+    max_representations: int = Field(default=8, ge=1, le=8)
+    use_llm: bool = True
+
+
+class HierarchicalIndexRequest(IndexBuildRequest):
+    chunk_size: int = Field(default=400, ge=50, le=2000)
+    chunk_overlap: int = Field(default=50, ge=0, le=500)
+    use_llm: bool = True
+
+
+class ArchitectureSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(
+        min_length=1,
+        examples=["Can I get a refund after cancelling my Pro subscription?"],
+    )
+    strategy: IndexingStrategyLiteral = "parent_child"
+    top_k: int = Field(default=5, ge=1, le=20)
+    expansion_size: int = Field(default=1, ge=0, le=5)
+    window_size: int = Field(default=2, ge=0, le=5)
+    representation_types: Optional[list[str]] = None
+    aggregation: Literal["max", "rrf"] = "max"
+    top_docs: int = Field(default=3, ge=1, le=10)
+    top_sections: int = Field(default=5, ge=1, le=20)
+    allow_flat_fallback: bool = True
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class ArchitectureCompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(
+        min_length=1,
+        examples=["What are the eligibility conditions and exceptions for refunds?"],
+    )
+    strategies: Optional[list[IndexingStrategyLiteral]] = None
+    top_k: int = Field(default=5, ge=1, le=20)
+    expansion_size: int = Field(default=1, ge=0, le=5)
+    window_size: int = Field(default=2, ge=0, le=5)
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class ArchitectureRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        min_length=1,
+        examples=["What are the eligibility conditions and exceptions for refunds?"],
+    )
+    strategy: IndexingStrategyLiteral = "parent_child"
+    top_k: int = Field(default=5, ge=1, le=20)
+    expansion_size: int = Field(default=1, ge=0, le=5)
+    window_size: int = Field(default=2, ge=0, le=5)
+    representation_types: Optional[list[str]] = None
+    aggregation: Literal["max", "rrf"] = "max"
+    max_context_chars: int = Field(default=6000, ge=200, le=20000)
+    backend: Literal["qdrant", "numpy"] = "qdrant"

@@ -21,6 +21,7 @@ __pycache__/
 *.tmp
 **/.embeddings_cache.json
 **/qdrant_data/
+**/index_store/
 **/uploads/
 .DS_Store
 Thumbs.db
