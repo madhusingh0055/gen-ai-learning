@@ -19,6 +19,7 @@ Key concepts for learning:
 from __future__ import annotations
 
 from enum import Enum
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -75,3 +76,22 @@ class ClassificationResult(BaseModel):
         if not cleaned:
             raise ValueError("Field cannot be empty or whitespace only.")
         return cleaned
+
+
+class ToolChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        min_length=1,
+        examples=["What subscription plan does customer cust_001 have?"],
+    )
+
+
+class ToolUsed(BaseModel):
+    name: str
+    arguments: dict[str, Any]
+
+
+class ToolChatResponse(BaseModel):
+    response: str
+    tools_used: list[ToolUsed]

@@ -11,6 +11,8 @@ ai_service/
 ├── memory.py
 ├── classifier.py
 ├── schemas.py
+├── tools.py
+├── tool_registry.py
 ├── config.py
 ├── .env
 ├── .env.example
@@ -27,6 +29,7 @@ Edit `.env` and fill in your NVIDIA NIM API key and a supported model ID (do not
 NVIDIA_API_KEY=your_api_key
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL=your_supported_model_id
+BUSINESS_API_URL=http://127.0.0.1:8000
 ```
 
 ## Installation
@@ -75,8 +78,45 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `GET /sessions/{session_id}/history` — Returns stored conversation history for a session
 - `DELETE /sessions/{session_id}` — Clears stored conversation history for a session
 - `POST /classify` — Classifies a single customer `message` into validated JSON (`intent`, `sub_intent`, `priority`, `sentiment`, `summary`, `requires_action`) independently of conversation memory (`temperature=0`, retries once on invalid JSON/schema)
+- `POST /chat/tools` — Native OpenAI-compatible LLM function calling connected to the Customer Support business backend (`http://127.0.0.1:8000`), single tool-execution round, supports multiple tool calls in one LLM turn
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
+
+### Available Read-Only Tools (`tools.py` & `tool_registry.py`)
+
+| Tool Name | Backend Endpoint |
+|---|---|
+| `get_customer_details` | `GET /customers/{customer_id}` |
+| `get_payment_history` | `GET /customers/{customer_id}/payments` |
+| `get_payment_details` | `GET /payments/{payment_id}` |
+| `get_customer_refunds` | `GET /customers/{customer_id}/refunds` |
+| `get_customer_tickets` | `GET /customers/{customer_id}/tickets` |
+
+> **Note:** Start the business backend (`d:\Gen AI\backend`) on port `8000` before calling `POST /chat/tools`. Its sample data uses IDs like `cust_001`–`cust_010` and `pay_001`–`pay_030` (unknown IDs like `C999` cleanly return a `404` error dict to the LLM).
+
+### Sample `POST /chat/tools` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/chat/tools" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "What is the subscription plan of cust_001?"}'
+```
+
+Example response:
+
+```json
+{
+  "response": "Customer cust_001 currently has the pro subscription plan.",
+  "tools_used": [
+    {
+      "name": "get_customer_details",
+      "arguments": {
+        "customer_id": "cust_001"
+      }
+    }
+  ]
+}
+```
 
 ### Supported Classification Values
 

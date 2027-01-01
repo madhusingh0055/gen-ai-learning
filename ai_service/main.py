@@ -4,9 +4,15 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from classifier import ClassificationError, classify_message
-from llm import generate_response
+from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
-from schemas import ClassificationResult, ClassifyRequest
+from schemas import (
+    ClassificationResult,
+    ClassifyRequest,
+    ToolChatRequest,
+    ToolChatResponse,
+    ToolUsed,
+)
 
 app = FastAPI(
     title="NVIDIA NIM AI Service",
@@ -152,3 +158,23 @@ def classify(payload: ClassifyRequest) -> ClassificationResult:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/chat/tools", response_model=ToolChatResponse)
+def chat_with_tools(payload: ToolChatRequest) -> ToolChatResponse:
+    """Chat endpoint using native LLM function calling against the business backend."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_tool_chat(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return ToolChatResponse(
+        response=result["response"],
+        tools_used=[ToolUsed(**tool) for tool in result["tools_used"]],
+    )

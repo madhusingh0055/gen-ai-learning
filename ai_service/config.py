@@ -13,6 +13,7 @@ NVIDIA_BASE_URL = os.getenv(
     "NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1"
 ).strip()
 NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "").strip()
+BUSINESS_API_URL = os.getenv("BUSINESS_API_URL", "http://127.0.0.1:8000").strip().rstrip("/")
 
 _PLACEHOLDER_VALUES = {
     "NVIDIA_API_KEY": "your_api_key",
