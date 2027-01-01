@@ -507,3 +507,63 @@ class RagCompareChunkingRequest(BaseModel):
 class RagCompareChunkingResponse(BaseModel):
     question: str
     results: list[dict[str, Any]]
+
+
+class SparseSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["duplicate payment refund"])
+    top_k: int = Field(default=5, ge=1, le=30)
+
+
+class BM25SearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["ERR-401 login failure"])
+    top_k: int = Field(default=5, ge=1, le=30)
+    k1: float = Field(default=1.5, ge=0.0, le=5.0)
+    b: float = Field(default=0.75, ge=0.0, le=1.0)
+
+
+class SparseSearchResult(BaseModel):
+    rank: int
+    chunk_id: str
+    document_id: str
+    filename: str
+    category: str
+    section: str
+    content: str
+    score: float
+    metric: str
+
+
+class SparseSearchResponse(BaseModel):
+    query: str
+    metric: str
+    results: list[SparseSearchResult]
+
+
+class VocabularyStatsResponse(BaseModel):
+    vocabulary_size: int
+    document_count: int
+    avg_doc_length: float
+    index_build_ms: float
+
+
+class TermInfoResponse(BaseModel):
+    term: str
+    total_term_frequency: int
+    document_frequency: int
+    standard_idf: float
+    smoothed_idf: float
+    bm25_idf: float
+    posting_list: dict[str, int]
+
+
+class CompareAllSearchResponse(BaseModel):
+    query: str
+    note: str
+    keyword: dict[str, Any]
+    tfidf: dict[str, Any]
+    bm25: dict[str, Any]
+    dense_qdrant: dict[str, Any]

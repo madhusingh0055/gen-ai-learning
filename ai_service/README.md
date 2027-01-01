@@ -44,6 +44,15 @@ ai_service/
 │   │   ├── chunkers.py
 │   │   ├── metadata.py
 │   │   └── pipeline.py
+│   ├── sparse_retrieval/
+│   │   ├── __init__.py
+│   │   ├── tokenizer.py
+│   │   ├── inverted_index.py
+│   │   ├── tfidf.py
+│   │   ├── bm25.py
+│   │   ├── retriever.py
+│   │   ├── benchmark.py
+│   │   └── examples.py
 │   ├── knowledge/
 │   │   ├── refund_policy.pdf
 │   │   ├── subscription_policy.md
@@ -153,6 +162,11 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /documents/index` — Chunks and indexes a document into a strategy-specific Qdrant collection (deleting obsolete chunks on reindex)
 - `POST /documents/compare-chunking` — Compares chunk count, min/avg/max size, total chars, latency, and sample chunks across strategies
 - `POST /rag/compare-chunking` — Runs the same question against multiple chunking-strategy collections
+- `POST /search/tfidf` — Sparse TF-IDF cosine retrieval implemented from scratch
+- `POST /search/bm25` — Sparse BM25 Okapi retrieval with configurable `k1` and `b`
+- `GET /search/vocabulary` — Returns vocabulary size, document count, and avg doc length
+- `GET /search/term/{term}` — Returns TF, DF, standard/smoothed/BM25 IDF, and posting list
+- `POST /search/compare-all` — Compares keyword, TF-IDF, BM25, and dense Qdrant search side by side
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -199,6 +213,20 @@ python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
   - `ef_search` / `hnsw_ef`: search depth during queries (higher = higher recall, slightly slower queries).
 - **Payload indexing:** Indexes metadata fields (like `category`) so filtered searches stay fast.
 - **Local-mode limitation:** `QdrantClient(path="./qdrant_data")` persists data locally with no Docker/cloud required, **but uses exact brute-force scans rather than server-side HNSW**. True ANN/HNSW benchmarks require Qdrant server mode.
+
+### Sample `POST /search/bm25` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/search/bm25" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "ERR-401 login failure", "top_k": 5, "k1": 1.5, "b": 0.75}'
+```
+
+Run all sparse retrieval demos & 20-query evaluation:
+
+```bash
+python -m rag_service.sparse_retrieval.examples
+```
 
 ### Sample `POST /documents/chunk` Request
 

@@ -39,6 +39,7 @@ DOCUMENT_REGISTRY: dict[str, str] = {
     "D004": "billing_policy.md",
     "D005": "account_policy.md",
     "D006": "product_features.md",
+    "D007": "technical_codes.md",
 }
 
 _uploaded_registry: dict[str, Path] = {}

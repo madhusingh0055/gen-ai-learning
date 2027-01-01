@@ -44,6 +44,13 @@ from rag_service.similarity import (
     euclidean_distance,
     vector_magnitude,
 )
+from rag_service.sparse_retrieval.retriever import (
+    compare_all_retrievers,
+    get_term_info,
+    get_vocabulary_stats,
+    search_bm25,
+    search_tfidf,
+)
 from rag_service.vector_store import (
     close_qdrant_client,
     delete_point,
@@ -56,9 +63,11 @@ from schemas import (
     AgentRequest,
     AgentResponse,
     AgentTraceStep,
+    BM25SearchRequest,
     BenchmarkResponse,
     ClassificationResult,
     ClassifyRequest,
+    CompareAllSearchResponse,
     CompareChunkingRequest,
     CompareChunkingResponse,
     CompareSearchResponse,
@@ -89,6 +98,9 @@ from schemas import (
     SemanticSearchResponse,
     SimilarityRequest,
     SimilarityResponse,
+    SparseSearchRequest,
+    SparseSearchResponse,
+    TermInfoResponse,
     ToolChatRequest,
     ToolChatResponse,
     ToolUsed,
@@ -101,6 +113,7 @@ from schemas import (
     VectorIndexResponse,
     VectorSearchRequest,
     VectorSearchResponse,
+    VocabularyStatsResponse,
 )
 
 
@@ -875,3 +888,59 @@ def rag_compare_chunking(payload: RagCompareChunkingRequest) -> RagCompareChunki
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return RagCompareChunkingResponse(**result)
+
+
+@app.post("/search/tfidf", response_model=SparseSearchResponse, tags=["Sparse Retrieval"])
+def search_tfidf_endpoint(payload: SparseSearchRequest) -> SparseSearchResponse:
+    """Rank CloudDesk chunks using scratch-built TF-IDF and cosine similarity."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        results = search_tfidf(clean_query, top_k=payload.top_k)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return SparseSearchResponse(query=clean_query, metric="tfidf_cosine", results=results)
+
+
+@app.post("/search/bm25", response_model=SparseSearchResponse, tags=["Sparse Retrieval"])
+def search_bm25_endpoint(payload: BM25SearchRequest) -> SparseSearchResponse:
+    """Rank CloudDesk chunks using scratch-built BM25 Okapi."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        results = search_bm25(clean_query, top_k=payload.top_k, k1=payload.k1, b=payload.b)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return SparseSearchResponse(query=clean_query, metric="bm25_okapi", results=results)
+
+
+@app.get("/search/vocabulary", response_model=VocabularyStatsResponse, tags=["Sparse Retrieval"])
+def search_vocabulary_endpoint() -> VocabularyStatsResponse:
+    """Return inverted-index vocabulary size, document count, and average doc length."""
+    return VocabularyStatsResponse(**get_vocabulary_stats())
+
+
+@app.get("/search/term/{term}", response_model=TermInfoResponse, tags=["Sparse Retrieval"])
+def search_term_endpoint(term: str) -> TermInfoResponse:
+    """Return term frequency, document frequency, IDF variants, and posting list."""
+    try:
+        return TermInfoResponse(**get_term_info(term))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/search/compare-all", response_model=CompareAllSearchResponse, tags=["Sparse Retrieval"])
+def search_compare_all_endpoint(payload: SparseSearchRequest) -> CompareAllSearchResponse:
+    """Compare keyword, TF-IDF, BM25, and dense Qdrant search side by side."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return CompareAllSearchResponse(**compare_all_retrievers(clean_query, top_k=payload.top_k))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
