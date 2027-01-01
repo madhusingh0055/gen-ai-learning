@@ -875,3 +875,66 @@ class ArchitectureRagRequest(BaseModel):
     aggregation: Literal["max", "rrf"] = "max"
     max_context_chars: int = Field(default=6000, ge=200, le=20000)
     backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class IntelligentRouteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["Compare refund exceptions across subscription plans"])
+    session_id: Optional[str] = None
+    use_deterministic_router: bool = False
+
+
+class GradeDocumentsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["Can I get a refund for a duplicate payment?"])
+    documents: list[dict[str, Any]] = Field(min_length=1)
+
+
+class GradeGroundingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str = Field(min_length=1, examples=["Refunds are eligible within 30 days [D001]."])
+    documents: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class GradeAnswerRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["What is the refund policy and processing time?"])
+    answer: str = Field(min_length=1, examples=["Refunds are eligible within 30 days."])
+
+
+class AdaptiveRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["What is the refund policy?"])
+    session_id: Optional[str] = None
+    use_deterministic_router: bool = False
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class CorrectiveRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["Can I cancel my Pro subscription and get a refund?"])
+    max_retries: int = Field(default=2, ge=0, le=4)
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class SelfRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["What happens when a payment fails multiple times?"])
+    max_iterations: int = Field(default=3, ge=1, le=5)
+    backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class IntelligentCompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["Can I cancel my Pro subscription and get a refund?"])
+    max_retries: int = Field(default=2, ge=0, le=3)
+    max_iterations: int = Field(default=3, ge=1, le=4)
+    backend: Literal["qdrant", "numpy"] = "qdrant"

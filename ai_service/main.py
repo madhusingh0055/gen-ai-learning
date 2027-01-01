@@ -67,6 +67,17 @@ from rag_service.advanced_indexing import (
     index_sentence_window,
     index_small_to_big,
 )
+from rag_service.intelligent_rag import (
+    AdaptiveRAG,
+    CorrectiveRAG,
+    SelfRAG,
+    deterministic_route_query,
+    grade_answer,
+    grade_documents_batch,
+    grade_evidence,
+    grade_grounding,
+    route_query,
+)
 from rag_service.retriever import retrieve_documents
 from rag_service.semantic_search import compare_search, keyword_search, semantic_search
 from rag_service.similarity import (
@@ -91,6 +102,7 @@ from rag_service.vector_store import (
     search as qdrant_search,
 )
 from schemas import (
+    AdaptiveRagRequest,
     AdvancedRagRequest,
     AdvancedSearchRequest,
     AgentRequest,
@@ -110,12 +122,16 @@ from schemas import (
     ComplaintAnalysisResponse,
     ContextualIndexRequest,
     ContextualizeQueryRequest,
+    CorrectiveRagRequest,
     DocumentChunkRequest,
     DocumentChunkResponse,
     DocumentIndexResponse,
     DocumentUploadResponse,
     EmbeddingRequest,
     EmbeddingResponse,
+    GradeAnswerRequest,
+    GradeDocumentsRequest,
+    GradeGroundingRequest,
     HierarchicalIndexRequest,
     HybridCompareResponse,
     HybridDebugResponse,
@@ -123,6 +139,8 @@ from schemas import (
     HybridSearchRequest,
     HybridSearchResponse,
     IndexBuildRequest,
+    IntelligentCompareRequest,
+    IntelligentRouteRequest,
     KeywordSearchResponse,
     LangChainAgentResponse,
     LangChainBatchRequest,
@@ -144,6 +162,7 @@ from schemas import (
     RagRetrieveResponse,
     RouteResponse,
     SearchRequest,
+    SelfRagRequest,
     SemanticSearchResponse,
     SimilarityRequest,
     SimilarityResponse,
@@ -1864,3 +1883,139 @@ def rag_architecture_endpoint(payload: ArchitectureRagRequest) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/route", tags=["Intelligent RAG"])
+def rag_route_endpoint(payload: IntelligentRouteRequest) -> dict:
+    """Classify query complexity and return the selected processing route."""
+    try:
+        history = get_history(payload.session_id.strip()) if payload.session_id else None
+        if payload.use_deterministic_router:
+            return deterministic_route_query(payload.query, chat_history=history)
+        return route_query(payload.query, chat_history=history)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/grade/documents", tags=["Intelligent RAG"])
+def rag_grade_documents_endpoint(payload: GradeDocumentsRequest) -> dict:
+    """Evaluate relevance of retrieved documents to a query."""
+    try:
+        grades = grade_documents_batch(payload.query, payload.documents)
+        return {"query": payload.query, "grades": grades}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/grade/evidence", tags=["Intelligent RAG"])
+def rag_grade_evidence_endpoint(payload: GradeDocumentsRequest) -> dict:
+    """Evaluate whether combined documents contain sufficient evidence."""
+    try:
+        return grade_evidence(payload.query, payload.documents)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/grade/grounding", tags=["Intelligent RAG"])
+def rag_grade_grounding_endpoint(payload: GradeGroundingRequest) -> dict:
+    """Check whether an answer's claims and citations are supported by evidence."""
+    try:
+        return grade_grounding(payload.answer, payload.documents)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/grade/answer", tags=["Intelligent RAG"])
+def rag_grade_answer_endpoint(payload: GradeAnswerRequest) -> dict:
+    """Evaluate answer relevance, completeness, and clarity independently of grounding."""
+    try:
+        return grade_answer(payload.query, payload.answer)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/adaptive", tags=["Intelligent RAG"])
+def rag_adaptive_endpoint(payload: AdaptiveRagRequest) -> dict:
+    """Execute Adaptive RAG with dynamic query routing."""
+    try:
+        history = get_history(payload.session_id.strip()) if payload.session_id else None
+        return AdaptiveRAG(backend=payload.backend).run(
+            payload.query,
+            chat_history=history,
+            use_deterministic_router=payload.use_deterministic_router,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/corrective", tags=["Intelligent RAG"])
+def rag_corrective_endpoint(payload: CorrectiveRagRequest) -> dict:
+    """Execute Corrective RAG (CRAG-inspired) using the local knowledge base."""
+    try:
+        return CorrectiveRAG(backend=payload.backend).run(
+            payload.query, max_retries=payload.max_retries
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/self", tags=["Intelligent RAG"])
+def rag_self_endpoint(payload: SelfRagRequest) -> dict:
+    """Execute the Self-RAG-inspired reflection and verification loop."""
+    try:
+        return SelfRAG(backend=payload.backend).run(
+            payload.query, max_iterations=payload.max_iterations
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/intelligent/compare", tags=["Intelligent RAG"])
+def rag_intelligent_compare_endpoint(payload: IntelligentCompareRequest) -> dict:
+    """Compare Basic, Advanced, Adaptive, Corrective, and Self-RAG-inspired workflows."""
+    results: list[dict] = []
+    runners = [
+        ("basic_rag", lambda: rag_pipeline(payload.query, top_k=4, backend=payload.backend)),
+        (
+            "advanced_rag",
+            lambda: AdvancedRetriever().search(
+                payload.query, top_k=5, rerank=False, use_mmr=True, dense_backend=payload.backend
+            ),
+        ),
+        ("adaptive_rag", lambda: AdaptiveRAG(backend=payload.backend).run(payload.query)),
+        (
+            "corrective_rag",
+            lambda: CorrectiveRAG(backend=payload.backend).run(
+                payload.query, max_retries=payload.max_retries
+            ),
+        ),
+        (
+            "self_rag",
+            lambda: SelfRAG(backend=payload.backend).run(
+                payload.query, max_iterations=payload.max_iterations
+            ),
+        ),
+    ]
+    for name, fn in runners:
+        try:
+            out = fn()
+            results.append({"workflow": name, "status": "ok", "result": out})
+        except Exception as exc:
+            results.append({"workflow": name, "status": "error", "error": str(exc)})
+    return {"query": payload.query, "backend": payload.backend, "comparisons": results}

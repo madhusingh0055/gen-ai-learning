@@ -487,3 +487,23 @@ Run offline architecture demos:
 ```bash
 python -m rag_service.advanced_indexing.examples
 ```
+
+### Adaptive RAG, Corrective RAG & Self-RAG-Inspired Workflows
+
+New endpoints under `rag_service/intelligent_rag/` (native Python, LangGraph-ready `RAGState`):
+
+- `POST /rag/route` — LLM or deterministic baseline routing (`direct_response`, `basic_rag`, `advanced_rag`, `business_api`, `clarification`, `out_of_scope`)
+- `POST /rag/grade/documents` — batch document relevance grading (`relevant`, `partially_relevant`, `irrelevant`)
+- `POST /rag/grade/evidence` — evidence sufficiency check (covered, missing, contradictions, suggested query)
+- `POST /rag/grade/grounding` — deterministic citation check + LLM claim-level grounding judge
+- `POST /rag/grade/answer` — answer relevance/completeness check (separate from grounding)
+- `POST /rag/adaptive` — Adaptive RAG router + execution
+- `POST /rag/corrective` — CRAG-inspired retrieval correction loop (local KB only, no web search)
+- `POST /rag/self` — Self-RAG-inspired reflection/verification loop (accept / regenerate / retrieve more / abstain)
+- `POST /rag/intelligent/compare` — compare Basic, Advanced, Adaptive, Corrective, and Self-RAG-inspired workflows
+
+Run offline intelligent RAG demos:
+
+```bash
+python -m rag_service.intelligent_rag.examples
+```
