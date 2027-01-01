@@ -53,6 +53,14 @@ ai_service/
 │   │   ├── retriever.py
 │   │   ├── benchmark.py
 │   │   └── examples.py
+│   ├── hybrid_retrieval/
+│   │   ├── __init__.py
+│   │   ├── normalization.py
+│   │   ├── fusion.py
+│   │   ├── rrf.py
+│   │   ├── retriever.py
+│   │   ├── evaluator.py
+│   │   └── examples.py
 │   ├── knowledge/
 │   │   ├── refund_policy.pdf
 │   │   ├── subscription_policy.md
@@ -167,6 +175,10 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `GET /search/vocabulary` — Returns vocabulary size, document count, and avg doc length
 - `GET /search/term/{term}` — Returns TF, DF, standard/smoothed/BM25 IDF, and posting list
 - `POST /search/compare-all` — Compares keyword, TF-IDF, BM25, and dense Qdrant search side by side
+- `POST /search/hybrid` — Hybrid BM25 + dense retrieval (`sparse`, `dense`, `weighted`, `rrf`, `weighted_rrf`) with degraded fallback
+- `POST /search/fusion/compare` — Compares BM25, dense, weighted score fusion, RRF, and weighted RRF
+- `POST /search/fusion/debug` — Returns raw sparse/dense candidates, normalized scores, fusion breakdown, and latency
+- `POST /rag/hybrid` — Full RAG answer generation backed by `HybridRetriever`
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -213,6 +225,20 @@ python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
   - `ef_search` / `hnsw_ef`: search depth during queries (higher = higher recall, slightly slower queries).
 - **Payload indexing:** Indexes metadata fields (like `category`) so filtered searches stay fast.
 - **Local-mode limitation:** `QdrantClient(path="./qdrant_data")` persists data locally with no Docker/cloud required, **but uses exact brute-force scans rather than server-side HNSW**. True ANN/HNSW benchmarks require Qdrant server mode.
+
+### Sample `POST /search/hybrid` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/search/hybrid" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "PAY-102 money deducted twice", "top_k": 5, "candidate_k": 20, "fusion_method": "rrf", "rrf_k": 60}'
+```
+
+Run hybrid fusion & RRF demos:
+
+```bash
+python -m rag_service.hybrid_retrieval.examples
+```
 
 ### Sample `POST /search/bm25` Request
 

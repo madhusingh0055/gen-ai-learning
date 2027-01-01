@@ -26,6 +26,13 @@ from langchain_service.workflows import (
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
 from rag_service.embeddings import embed_text
+from rag_service.hybrid_retrieval.retriever import (
+    HybridRetriever,
+    compare_fusion_methods,
+)
+from rag_service.context_builder import build_context
+from rag_service.generator import generate_answer
+from rag_service.pipeline import validate_citations
 from rag_service.indexing import compare_bruteforce_vs_qdrant, index_documents
 from rag_service.ingestion.loaders import DocumentLoadError
 from rag_service.ingestion.pipeline import (
@@ -78,6 +85,11 @@ from schemas import (
     DocumentUploadResponse,
     EmbeddingRequest,
     EmbeddingResponse,
+    HybridCompareResponse,
+    HybridDebugResponse,
+    HybridRagRequest,
+    HybridSearchRequest,
+    HybridSearchResponse,
     KeywordSearchResponse,
     LangChainAgentResponse,
     LangChainBatchRequest,
@@ -944,3 +956,143 @@ def search_compare_all_endpoint(payload: SparseSearchRequest) -> CompareAllSearc
         return CompareAllSearchResponse(**compare_all_retrievers(clean_query, top_k=payload.top_k))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/search/hybrid", response_model=HybridSearchResponse, tags=["Hybrid Retrieval"])
+def search_hybrid_endpoint(payload: HybridSearchRequest) -> HybridSearchResponse:
+    """Run hybrid BM25 + dense vector retrieval with configurable fusion."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        res = HybridRetriever().search(
+            clean_query,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            fusion_method=payload.fusion_method,
+            alpha=payload.alpha,
+            rrf_k=payload.rrf_k,
+            bm25_weight=payload.bm25_weight,
+            dense_weight=payload.dense_weight,
+            normalization=payload.normalization,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return HybridSearchResponse(**res)
+
+
+@app.post("/search/fusion/compare", response_model=HybridCompareResponse, tags=["Hybrid Retrieval"])
+def search_fusion_compare_endpoint(payload: HybridSearchRequest) -> HybridCompareResponse:
+    """Compare BM25, dense, weighted score fusion, RRF, and weighted RRF."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        res = compare_fusion_methods(
+            clean_query,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            alpha=payload.alpha,
+            rrf_k=payload.rrf_k,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return HybridCompareResponse(**res)
+
+
+@app.post("/search/fusion/debug", response_model=HybridDebugResponse, tags=["Hybrid Retrieval"])
+def search_fusion_debug_endpoint(payload: HybridSearchRequest) -> HybridDebugResponse:
+    """Return raw sparse/dense candidates, normalized scores, fusion breakdown, and latency."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        res = HybridRetriever().search(
+            clean_query,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            fusion_method=payload.fusion_method,
+            alpha=payload.alpha,
+            rrf_k=payload.rrf_k,
+            bm25_weight=payload.bm25_weight,
+            dense_weight=payload.dense_weight,
+            normalization=payload.normalization,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+            debug=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return HybridDebugResponse(**res)
+
+
+@app.post("/rag/hybrid", tags=["RAG"])
+def rag_hybrid_endpoint(payload: HybridRagRequest) -> dict:
+    """Retrieve context via HybridRetriever and generate a grounded cited answer."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        ret = HybridRetriever().search(
+            clean_message,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            fusion_method=payload.fusion_method,
+            alpha=payload.alpha,
+            rrf_k=payload.rrf_k,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+        context_docs = [
+            {
+                "document_id": item["document_id"],
+                "title": item["chunk_id"],
+                "category": item["category"],
+                "content": item["content"],
+                "score": item["fusion_score"],
+            }
+            for item in ret["results"]
+        ]
+        context, included = build_context(context_docs)
+        if not included:
+            return {
+                "answer": "I could not find sufficient information in the CloudDesk knowledge base to answer that question.",
+                "degraded": ret["degraded"],
+                "degraded_reason": ret["degraded_reason"],
+                "sources": [],
+                "cited_sources": [],
+                "unsupported_citations": [],
+                "retrieval_latency_ms": ret["latency_ms"],
+            }
+        answer, gen_meta = generate_answer(clean_message, context)
+        cit = validate_citations(answer, included)
+        return {
+            "answer": answer,
+            "fusion_method": payload.fusion_method,
+            "degraded": ret["degraded"],
+            "degraded_reason": ret["degraded_reason"],
+            "sources": ret["results"],
+            "cited_sources": cit["cited_sources"],
+            "unsupported_citations": cit["unsupported_citations"],
+            "retrieval_latency_ms": ret["latency_ms"],
+            "generation_time_ms": gen_meta["generation_time_ms"],
+            "token_usage": gen_meta["token_usage"],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

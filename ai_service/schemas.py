@@ -567,3 +567,72 @@ class CompareAllSearchResponse(BaseModel):
     tfidf: dict[str, Any]
     bm25: dict[str, Any]
     dense_qdrant: dict[str, Any]
+
+
+FusionMethodLiteral = Literal["sparse", "dense", "weighted", "rrf", "weighted_rrf"]
+
+
+class HybridSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["PAY-102 money deducted twice"])
+    top_k: int = Field(default=5, ge=1, le=30)
+    candidate_k: int = Field(default=20, ge=1, le=50)
+    fusion_method: FusionMethodLiteral = "rrf"
+    alpha: float = Field(default=0.5, ge=0.0, le=1.0)
+    rrf_k: int = Field(default=60, ge=0, le=500)
+    bm25_weight: float = Field(default=1.0, ge=0.0, le=10.0)
+    dense_weight: float = Field(default=1.0, ge=0.0, le=10.0)
+    normalization: Literal["min_max", "z_score", "l2"] = "min_max"
+    category: Optional[str] = None
+    dense_backend: Literal["qdrant", "numpy"] = "qdrant"
+
+
+class HybridSearchResult(BaseModel):
+    chunk_id: str
+    document_id: str
+    category: str
+    content: str
+    bm25_rank: Optional[int] = None
+    dense_rank: Optional[int] = None
+    bm25_score: Optional[float] = None
+    dense_score: Optional[float] = None
+    fusion_score: float
+    final_rank: int
+
+
+class HybridSearchResponse(BaseModel):
+    query: str
+    fusion_method: FusionMethodLiteral
+    degraded: bool
+    degraded_reason: Optional[str] = None
+    latency_ms: float
+    results: list[HybridSearchResult]
+
+
+class HybridCompareResponse(BaseModel):
+    query: str
+    methods: dict[str, Any]
+
+
+class HybridDebugResponse(HybridSearchResponse):
+    sparse_candidates: list[dict[str, Any]]
+    dense_candidates: list[dict[str, Any]]
+    deduplicated_count: int
+    alpha: float
+    rrf_k: int
+    normalization: str
+    fusion_details: list[dict[str, Any]]
+
+
+class HybridRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["PAY-102 money deducted twice. Can I get a refund?"])
+    top_k: int = Field(default=5, ge=1, le=20)
+    candidate_k: int = Field(default=20, ge=1, le=50)
+    fusion_method: FusionMethodLiteral = "rrf"
+    alpha: float = Field(default=0.5, ge=0.0, le=1.0)
+    rrf_k: int = Field(default=60, ge=0, le=500)
+    category: Optional[str] = None
+    dense_backend: Literal["qdrant", "numpy"] = "qdrant"
