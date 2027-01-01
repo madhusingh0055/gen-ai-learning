@@ -47,6 +47,16 @@ from rag_service.ingestion.pipeline import (
     save_uploaded_file,
 )
 from rag_service.pipeline import compare_normal_vs_rag, rag_pipeline
+from rag_service.query_transformation.contextualizer import contextualize_query_with_meta
+from rag_service.query_transformation.decomposition import decompose_query_with_meta
+from rag_service.query_transformation.hyde import generate_hypothetical_document_with_meta
+from rag_service.query_transformation.multi_query import generate_queries_with_meta
+from rag_service.query_transformation.pipeline import (
+    QueryTransformationPipeline,
+    compare_strategies as compare_query_strategies,
+)
+from rag_service.query_transformation.query_rewriter import rewrite_query_with_meta
+from rag_service.query_transformation.step_back import generate_step_back_query_with_meta
 from rag_service.retriever import retrieve_documents
 from rag_service.semantic_search import compare_search, keyword_search, semantic_search
 from rag_service.similarity import (
@@ -85,6 +95,7 @@ from schemas import (
     CompareChunkingResponse,
     CompareSearchResponse,
     ComplaintAnalysisResponse,
+    ContextualizeQueryRequest,
     DocumentChunkRequest,
     DocumentChunkResponse,
     DocumentIndexResponse,
@@ -104,6 +115,8 @@ from schemas import (
     LangChainTextResponse,
     LangChainToolsResponse,
     ParallelAnalysisResponse,
+    QueryCompareRequest,
+    QueryTransformRequest,
     RagChatResponse,
     RagCompareChunkingRequest,
     RagCompareChunkingResponse,
@@ -122,6 +135,7 @@ from schemas import (
     ToolChatRequest,
     ToolChatResponse,
     ToolUsed,
+    TransformedSearchRequest,
     VectorCollectionInfoResponse,
     VectorCollectionsResponse,
     VectorCompareResponse,
@@ -1261,6 +1275,407 @@ def rag_advanced_endpoint(payload: AdvancedRagRequest) -> dict:
             "avg_pairwise_similarity": ret["avg_pairwise_similarity"],
             "token_usage": gen_meta["token_usage"],
         }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/query/rewrite", tags=["Query Transformation"])
+def query_rewrite_endpoint(payload: QueryTransformRequest) -> dict:
+    """Rewrite an informal or ambiguous query into a clear retrieval query."""
+    try:
+        return rewrite_query_with_meta(payload.query)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/multi", tags=["Query Transformation"])
+def query_multi_endpoint(payload: QueryTransformRequest) -> dict:
+    """Generate alternative search queries representing multiple perspectives."""
+    try:
+        return generate_queries_with_meta(payload.query, num_queries=payload.num_queries)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/hyde", tags=["Query Transformation"])
+def query_hyde_endpoint(payload: QueryTransformRequest) -> dict:
+    """Generate an unverified hypothetical document for HyDE retrieval."""
+    try:
+        return generate_hypothetical_document_with_meta(payload.query)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/step-back", tags=["Query Transformation"])
+def query_step_back_endpoint(payload: QueryTransformRequest) -> dict:
+    """Generate a broader conceptual step-back question."""
+    try:
+        return generate_step_back_query_with_meta(payload.query)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/decompose", tags=["Query Transformation"])
+def query_decompose_endpoint(payload: QueryTransformRequest) -> dict:
+    """Decompose a complex multi-part question into independent subquestions."""
+    try:
+        return decompose_query_with_meta(payload.query, max_subquestions=max(2, payload.num_queries))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/contextualize", tags=["Query Transformation"])
+def query_contextualize_endpoint(payload: ContextualizeQueryRequest) -> dict:
+    """Convert a conversational follow-up into a standalone query using session memory."""
+    clean_sid = payload.session_id.strip()
+    if not clean_sid:
+        raise HTTPException(status_code=400, detail="session_id cannot be empty.")
+    try:
+        history = get_history(clean_sid)
+        return contextualize_query_with_meta(payload.message, history)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/search/transformed", tags=["Query Transformation"])
+def search_transformed_endpoint(payload: TransformedSearchRequest) -> dict:
+    """Transform query using the selected strategy and retrieve fused results."""
+    try:
+        history = get_history(payload.session_id.strip()) if payload.session_id else None
+        return QueryTransformationPipeline().retrieve(
+            payload.query,
+            strategy=payload.strategy,
+            num_queries=payload.num_queries,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            chat_history=history,
+            rerank=payload.rerank,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/transformed", tags=["RAG"])
+def rag_transformed_endpoint(payload: TransformedSearchRequest) -> dict:
+    """Execute full query transformation, retrieval, optional rerank, and RAG answer."""
+    try:
+        history = get_history(payload.session_id.strip()) if payload.session_id else None
+        return QueryTransformationPipeline().run_rag(
+            payload.query,
+            strategy=payload.strategy,
+            num_queries=payload.num_queries,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            chat_history=history,
+            rerank=payload.rerank,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/query/compare", tags=["Query Transformation"])
+def query_compare_endpoint(payload: QueryCompareRequest) -> dict:
+    """Compare retrieval across multiple query transformation strategies."""
+    try:
+        return compare_query_strategies(
+            payload.query,
+            strategies=payload.strategies,
+            num_queries=payload.num_queries,
+            top_k=payload.top_k,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/rerank", tags=["Advanced Retrieval"])
+def search_rerank_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Two-stage retrieval: hybrid candidates -> cross-encoder reranking."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return AdvancedRetriever().search(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=True,
+            use_mmr=False,
+            category=payload.category,
+            deduplicate=payload.deduplicate,
+            similarity_threshold=payload.similarity_threshold,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/mmr", tags=["Advanced Retrieval"])
+def search_mmr_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Hybrid retrieval followed by Maximal Marginal Relevance diversity selection."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return AdvancedRetriever().search(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=False,
+            use_mmr=True,
+            lambda_mult=payload.lambda_mult,
+            category=payload.category,
+            deduplicate=payload.deduplicate,
+            similarity_threshold=payload.similarity_threshold,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/advanced", tags=["Advanced Retrieval"])
+def search_advanced_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Configurable advanced retrieval (hybrid + dedupe + optional rerank + optional MMR)."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return AdvancedRetriever().search(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=payload.rerank,
+            use_mmr=payload.use_mmr,
+            lambda_mult=payload.lambda_mult,
+            category=payload.category,
+            deduplicate=payload.deduplicate,
+            similarity_threshold=payload.similarity_threshold,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/search/rerank/compare", tags=["Advanced Retrieval"])
+def search_rerank_compare_endpoint(payload: AdvancedSearchRequest) -> dict:
+    """Compare dense, hybrid, hybrid+rerank, hybrid+MMR, and hybrid+rerank+MMR."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        return compare_advanced_modes(
+            clean_query,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            lambda_mult=payload.lambda_mult,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/advanced", tags=["RAG"])
+def rag_advanced_endpoint(payload: AdvancedRagRequest) -> dict:
+    """RAG pipeline powered by AdvancedRetriever (hybrid + rerank + MMR + citations)."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        ret = AdvancedRetriever().search(
+            clean_message,
+            candidate_k=payload.candidate_k,
+            top_k=payload.top_k,
+            rerank=payload.rerank,
+            use_mmr=payload.use_mmr,
+            lambda_mult=payload.lambda_mult,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+        context_docs = [
+            {
+                "document_id": item["document_id"],
+                "title": item["chunk_id"],
+                "category": item["category"],
+                "content": item["content"],
+                "score": item.get("rerank_score") if item.get("rerank_score") is not None else item.get("fusion_score", 0.0),
+            }
+            for item in ret["results"]
+        ]
+        context, included = build_context(context_docs)
+        if not included:
+            return {
+                "answer": "I could not find sufficient information in the CloudDesk knowledge base to answer that question.",
+                "degraded": ret["degraded"],
+                "degraded_reason": ret["degraded_reason"],
+                "sources": [],
+                "cited_sources": [],
+                "unsupported_citations": [],
+                "retrieval_latency_ms": ret["retrieval_latency_ms"],
+                "reranking_latency_ms": ret["reranking_latency_ms"],
+                "generation_latency_ms": 0.0,
+            }
+        answer, gen_meta = generate_answer(clean_message, context)
+        cit = validate_citations(answer, included)
+        return {
+            "answer": answer,
+            "degraded": ret["degraded"],
+            "degraded_reason": ret["degraded_reason"],
+            "sources": ret["results"],
+            "cited_sources": cit["cited_sources"],
+            "unsupported_citations": cit["unsupported_citations"],
+            "retrieval_latency_ms": ret["retrieval_latency_ms"],
+            "reranking_latency_ms": ret["reranking_latency_ms"],
+            "generation_latency_ms": gen_meta["generation_time_ms"],
+            "total_latency_ms": round(
+                ret["total_latency_ms"] + gen_meta["generation_time_ms"], 2
+            ),
+            "avg_pairwise_similarity": ret["avg_pairwise_similarity"],
+            "token_usage": gen_meta["token_usage"],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/query/rewrite", tags=["Query Transformation"])
+def query_rewrite_endpoint(payload: QueryTransformRequest) -> dict:
+    """Rewrite an informal or ambiguous query into a clear retrieval query."""
+    try:
+        return rewrite_query_with_meta(payload.query)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/multi", tags=["Query Transformation"])
+def query_multi_endpoint(payload: QueryTransformRequest) -> dict:
+    """Generate alternative search queries representing multiple perspectives."""
+    try:
+        return generate_queries_with_meta(payload.query, num_queries=payload.num_queries)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/hyde", tags=["Query Transformation"])
+def query_hyde_endpoint(payload: QueryTransformRequest) -> dict:
+    """Generate an unverified hypothetical document for HyDE retrieval."""
+    try:
+        return generate_hypothetical_document_with_meta(payload.query)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/step-back", tags=["Query Transformation"])
+def query_step_back_endpoint(payload: QueryTransformRequest) -> dict:
+    """Generate a broader conceptual step-back question."""
+    try:
+        return generate_step_back_query_with_meta(payload.query)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/decompose", tags=["Query Transformation"])
+def query_decompose_endpoint(payload: QueryTransformRequest) -> dict:
+    """Decompose a complex multi-part question into independent subquestions."""
+    try:
+        return decompose_query_with_meta(payload.query, max_subquestions=max(2, payload.num_queries))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/query/contextualize", tags=["Query Transformation"])
+def query_contextualize_endpoint(payload: ContextualizeQueryRequest) -> dict:
+    """Convert a conversational follow-up into a standalone query using session memory."""
+    clean_sid = payload.session_id.strip()
+    if not clean_sid:
+        raise HTTPException(status_code=400, detail="session_id cannot be empty.")
+    try:
+        history = get_history(clean_sid)
+        return contextualize_query_with_meta(payload.message, history)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/search/transformed", tags=["Query Transformation"])
+def search_transformed_endpoint(payload: TransformedSearchRequest) -> dict:
+    """Transform query using the selected strategy and retrieve fused results."""
+    try:
+        history = get_history(payload.session_id.strip()) if payload.session_id else None
+        return QueryTransformationPipeline().retrieve(
+            payload.query,
+            strategy=payload.strategy,
+            num_queries=payload.num_queries,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            chat_history=history,
+            rerank=payload.rerank,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/rag/transformed", tags=["RAG"])
+def rag_transformed_endpoint(payload: TransformedSearchRequest) -> dict:
+    """Execute full query transformation, retrieval, optional rerank, and RAG answer."""
+    try:
+        history = get_history(payload.session_id.strip()) if payload.session_id else None
+        return QueryTransformationPipeline().run_rag(
+            payload.query,
+            strategy=payload.strategy,
+            num_queries=payload.num_queries,
+            top_k=payload.top_k,
+            candidate_k=payload.candidate_k,
+            chat_history=history,
+            rerank=payload.rerank,
+            category=payload.category,
+            dense_backend=payload.dense_backend,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/query/compare", tags=["Query Transformation"])
+def query_compare_endpoint(payload: QueryCompareRequest) -> dict:
+    """Compare retrieval across multiple query transformation strategies."""
+    try:
+        return compare_query_strategies(
+            payload.query,
+            strategies=payload.strategies,
+            num_queries=payload.num_queries,
+            top_k=payload.top_k,
+            dense_backend=payload.dense_backend,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:

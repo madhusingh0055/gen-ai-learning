@@ -71,6 +71,40 @@ ai_service/
 │   │   ├── pipeline.py
 │   │   ├── evaluator.py
 │   │   └── examples.py
+│   ├── query_transformation/
+│   │   ├── __init__.py
+│   │   ├── prompts.py
+│   │   ├── query_rewriter.py
+│   │   ├── multi_query.py
+│   │   ├── hyde.py
+│   │   ├── step_back.py
+│   │   ├── decomposition.py
+│   │   ├── contextualizer.py
+│   │   ├── pipeline.py
+│   │   ├── evaluator.py
+│   │   └── examples.py
+│   ├── advanced_retrieval/
+│   │   ├── __init__.py
+│   │   ├── bi_encoder.py
+│   │   ├── cross_encoder.py
+│   │   ├── reranker.py
+│   │   ├── mmr.py
+│   │   ├── deduplication.py
+│   │   ├── pipeline.py
+│   │   ├── evaluator.py
+│   │   └── examples.py
+│   ├── query_transformation/
+│   │   ├── __init__.py
+│   │   ├── prompts.py
+│   │   ├── query_rewriter.py
+│   │   ├── multi_query.py
+│   │   ├── hyde.py
+│   │   ├── step_back.py
+│   │   ├── decomposition.py
+│   │   ├── contextualizer.py
+│   │   ├── pipeline.py
+│   │   ├── evaluator.py
+│   │   └── examples.py
 │   ├── knowledge/
 │   │   ├── refund_policy.pdf
 │   │   ├── subscription_policy.md
@@ -196,6 +230,15 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /search/advanced` — Configurable hybrid + dedupe + optional rerank + optional MMR
 - `POST /search/rerank/compare` — Compares dense, hybrid, hybrid+rerank, hybrid+MMR, and hybrid+rerank+MMR
 - `POST /rag/advanced` — Grounded RAG answer generation backed by `AdvancedRetriever`
+- `POST /query/rewrite`, `/query/multi`, `/query/hyde`, `/query/step-back`, `/query/decompose`, `/query/contextualize` — Individual query transformation endpoints
+- `POST /search/transformed`, `/rag/transformed`, `/query/compare` — Integrated transformation retrieval, full RAG, and strategy comparison
+- `POST /search/rerank` — Two-stage retrieval: hybrid candidates → NVIDIA NIM cross-encoder reranking (explicit degraded fallback if unconfigured/unavailable)
+- `POST /search/mmr` — Hybrid retrieval + Maximal Marginal Relevance diversity selection
+- `POST /search/advanced` — Configurable hybrid + dedupe + optional rerank + optional MMR
+- `POST /search/rerank/compare` — Compares dense, hybrid, hybrid+rerank, hybrid+MMR, and hybrid+rerank+MMR
+- `POST /rag/advanced` — Grounded RAG answer generation backed by `AdvancedRetriever`
+- `POST /query/rewrite`, `/query/multi`, `/query/hyde`, `/query/step-back`, `/query/decompose`, `/query/contextualize` — Individual query transformation endpoints
+- `POST /search/transformed`, `/rag/transformed`, `/query/compare` — Integrated transformation retrieval, full RAG, and strategy comparison
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
