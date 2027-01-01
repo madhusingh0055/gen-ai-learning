@@ -1,5 +1,7 @@
 """Minimal FastAPI service exposing /health, /hello, /chat, and session memory endpoints."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -24,12 +26,21 @@ from langchain_service.workflows import (
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
 from rag_service.embeddings import embed_text
+from rag_service.indexing import compare_bruteforce_vs_qdrant, index_documents
 from rag_service.semantic_search import compare_search, keyword_search, semantic_search
 from rag_service.similarity import (
     cosine_similarity,
     dot_product,
     euclidean_distance,
     vector_magnitude,
+)
+from rag_service.vector_store import (
+    close_qdrant_client,
+    delete_point,
+    get_collection_info,
+    get_point,
+    list_collections,
+    search as qdrant_search,
 )
 from schemas import (
     AgentRequest,
@@ -58,7 +69,24 @@ from schemas import (
     ToolChatRequest,
     ToolChatResponse,
     ToolUsed,
+    VectorCollectionInfoResponse,
+    VectorCollectionsResponse,
+    VectorCompareResponse,
+    VectorDeleteResponse,
+    VectorDocumentResponse,
+    VectorIndexRequest,
+    VectorIndexResponse,
+    VectorSearchRequest,
+    VectorSearchResponse,
 )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    # Cleanly close persistent local Qdrant storage on shutdown.
+    close_qdrant_client()
+
 
 app = FastAPI(
     title="NVIDIA NIM AI Service",
@@ -67,6 +95,7 @@ app = FastAPI(
         "with simple in-memory conversation history."
     ),
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 HELLO_PROMPT = "Respond with exactly: Hello World, I am your assistant."
@@ -521,3 +550,113 @@ def search_compare(payload: SearchRequest) -> CompareSearchResponse:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return CompareSearchResponse(**comparison)
+
+
+@app.post("/vector/index", response_model=VectorIndexResponse, tags=["Qdrant Vector DB"])
+def vector_index(payload: VectorIndexRequest = VectorIndexRequest()) -> VectorIndexResponse:
+    """Validate, embed (reusing cache), and batch upsert all docs into local Qdrant."""
+    try:
+        stats = index_documents(force_reindex=payload.force_reindex)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return VectorIndexResponse(**stats)
+
+
+@app.get("/vector/collections", response_model=VectorCollectionsResponse, tags=["Qdrant Vector DB"])
+def vector_collections() -> VectorCollectionsResponse:
+    """List available Qdrant collections."""
+    try:
+        return VectorCollectionsResponse(collections=list_collections())
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/vector/collections/info", response_model=VectorCollectionInfoResponse, tags=["Qdrant Vector DB"])
+def vector_collection_info() -> VectorCollectionInfoResponse:
+    """Return clouddesk_knowledge collection configuration and point count."""
+    try:
+        return VectorCollectionInfoResponse(**get_collection_info())
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/vector/search", response_model=VectorSearchResponse, tags=["Qdrant Vector DB"])
+def vector_search(payload: VectorSearchRequest) -> VectorSearchResponse:
+    """Search Qdrant using query_points() with optional metadata filters."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        results = qdrant_search(
+            clean_query,
+            top_k=payload.top_k,
+            category=payload.category,
+            categories=payload.categories,
+            document_id=payload.document_id,
+            exclude_categories=payload.exclude_categories,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return VectorSearchResponse(query=clean_query, results=results)
+
+
+@app.get("/vector/documents/{document_id}", response_model=VectorDocumentResponse, tags=["Qdrant Vector DB"])
+def vector_get_document(document_id: str) -> VectorDocumentResponse:
+    """Retrieve a single indexed document from Qdrant by document ID."""
+    try:
+        doc = get_point(document_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if doc is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Document '{document_id}' not found in Qdrant.",
+        )
+    return VectorDocumentResponse(**doc)
+
+
+@app.delete("/vector/documents/{document_id}", response_model=VectorDeleteResponse, tags=["Qdrant Vector DB"])
+def vector_delete_document(document_id: str) -> VectorDeleteResponse:
+    """Delete an indexed document from Qdrant by document ID."""
+    try:
+        deleted = delete_point(document_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Document '{document_id}' not found in Qdrant.",
+        )
+    return VectorDeleteResponse(
+        document_id=document_id,
+        deleted=True,
+        message=f"Document '{document_id}' deleted from Qdrant.",
+    )
+
+
+@app.post("/vector/compare", response_model=VectorCompareResponse, tags=["Qdrant Vector DB"])
+def vector_compare(payload: VectorSearchRequest) -> VectorCompareResponse:
+    """Compare NumPy brute-force search vs. Qdrant retrieval (embedding time separated)."""
+    clean_query = payload.query.strip()
+    if not clean_query:
+        raise HTTPException(status_code=400, detail="query cannot be empty.")
+
+    try:
+        result = compare_bruteforce_vs_qdrant(
+            clean_query,
+            top_k=payload.top_k,
+            category=payload.category,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return VectorCompareResponse(**result)

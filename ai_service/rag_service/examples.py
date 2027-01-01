@@ -25,6 +25,7 @@ from rag_service.similarity import (
     normalize_vector_python,
     vector_magnitude,
 )
+from rag_service.vector_store import build_filter_spec, example_hnsw_config
 
 EXPERIMENT_PAIRS = [
     ("I forgot my password.", "How can I reset my credentials?"),
@@ -75,6 +76,19 @@ def demo_math_offline() -> None:
             print(f"  {label} -> caught ValueError: {exc}")
 
 
+def demo_qdrant_concepts_offline() -> None:
+    """Explain HNSW, KNN vs ANN, vector DB vs traditional DB, and metadata filters."""
+    print("\n=== 2b. Qdrant Filtering & HNSW Indexing Concepts ===")
+    hnsw = example_hnsw_config()
+    print(f"Educational HNSW config: m={hnsw['m']}, ef_construct={hnsw['ef_construct']}")
+    print("Note: Local QdrantClient(path=...) uses exact brute-force scans, NOT server HNSW.")
+
+    f_single = build_filter_spec(category="refund")
+    f_multi = build_filter_spec(categories=["billing", "refund"], exclude_categories=["security"])
+    print("Filter (MatchValue must):", f_single)
+    print("Filter (MatchAny should + must_not):", f_multi)
+
+
 def demo_live_experiments() -> None:
     """Run live NVIDIA NIM embedding experiments and keyword vs. semantic comparison."""
     print("\n=== 3. Single Embedding Preview ===")
@@ -102,6 +116,7 @@ def demo_live_experiments() -> None:
 
 if __name__ == "__main__":
     demo_math_offline()
+    demo_qdrant_concepts_offline()
     if "--live" in sys.argv:
         demo_live_experiments()
     else:

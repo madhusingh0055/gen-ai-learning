@@ -20,5 +20,6 @@ __pycache__/
 # Temporary / OS files
 *.tmp
 **/.embeddings_cache.json
+**/qdrant_data/
 .DS_Store
 Thumbs.db

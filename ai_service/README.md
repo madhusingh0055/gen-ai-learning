@@ -30,8 +30,11 @@ ai_service/
 │   ├── embeddings.py
 │   ├── similarity.py
 │   ├── semantic_search.py
+│   ├── vector_store.py
+│   ├── indexing.py
 │   ├── examples.py
-│   └── documents.json
+│   ├── documents.json
+│   └── qdrant_data/  (gitignored local persistent storage)
 ├── config.py
 ├── .env
 ├── .env.example
@@ -115,6 +118,13 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /search/semantic` — Brute-force semantic search over 30 CloudDesk docs (`cosine`, `dot`, or `euclidean`)
 - `POST /search/keyword` — Basic word-overlap keyword search over the same 30 docs
 - `POST /search/compare` — Side-by-side keyword vs. semantic search results
+- `POST /vector/index` — Indexes all CloudDesk documents into persistent local Qdrant (`clouddesk_knowledge`)
+- `GET /vector/collections` — Lists Qdrant collections
+- `GET /vector/collections/info` — Returns collection config, vector dimension, distance metric, model, and point count
+- `POST /vector/search` — Semantic search via Qdrant `query_points()` with optional metadata filters
+- `GET /vector/documents/{document_id}` — Retrieves an indexed document from Qdrant
+- `DELETE /vector/documents/{document_id}` — Deletes an indexed document from Qdrant
+- `POST /vector/compare` — Compares NumPy brute-force vs. Qdrant retrieval (separating embedding time from retrieval time)
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -149,6 +159,25 @@ Run standalone LangChain concept examples:
 ```bash
 python -m langchain_service.examples          # offline concepts
 python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
+```
+
+### Vector Indexing Fundamentals (KNN, ANN & HNSW)
+
+- **Exact nearest neighbor (KNN):** Compares the query vector to every stored vector (100% recall, `O(N*d)` latency).
+- **Approximate nearest neighbor (ANN):** Uses index structures to skip most vectors—trading a tiny drop in recall for dramatic speed gains at large scale.
+- **HNSW (Hierarchical Navigable Small World):** A multi-layer proximity graph where upper layers hold long-range jumps and lower layers hold dense local links.
+  - `m`: max links per node (higher = better recall, more RAM).
+  - `ef_construct`: search depth while building the index (higher = slower build, better graph quality).
+  - `ef_search` / `hnsw_ef`: search depth during queries (higher = higher recall, slightly slower queries).
+- **Payload indexing:** Indexes metadata fields (like `category`) so filtered searches stay fast.
+- **Local-mode limitation:** `QdrantClient(path="./qdrant_data")` persists data locally with no Docker/cloud required, **but uses exact brute-force scans rather than server-side HNSW**. True ANN/HNSW benchmarks require Qdrant server mode.
+
+### Sample `POST /vector/search` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/vector/search" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "I was charged twice.", "top_k": 3, "category": "billing"}'
 ```
 
 ### Sample `POST /search/compare` Request

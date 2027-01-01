@@ -280,3 +280,88 @@ class CompareSearchResponse(BaseModel):
     top_k: int
     keyword_results: list[KeywordSearchResult]
     semantic_results: list[SemanticSearchResult]
+
+
+class VectorIndexRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    force_reindex: bool = False
+
+
+class VectorIndexResponse(BaseModel):
+    collection: str
+    embedding_model: str
+    dimensions: int
+    indexed_count: int
+    total_points: int
+    duration_ms: float
+
+
+class VectorCollectionsResponse(BaseModel):
+    collections: list[str]
+
+
+class VectorCollectionInfoResponse(BaseModel):
+    collection: str
+    exists: bool
+    points_count: int
+    vector_size: Optional[int] = None
+    distance: Optional[str] = None
+    embedding_model: Optional[str] = None
+    status: Optional[str] = None
+
+
+class VectorSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["I was charged twice."])
+    top_k: int = Field(default=3, ge=1, le=30)
+    category: Optional[str] = Field(default=None, examples=["billing"])
+    categories: Optional[list[str]] = None
+    document_id: Optional[str] = None
+    exclude_categories: Optional[list[str]] = None
+
+
+class VectorSearchResult(BaseModel):
+    document_id: str
+    title: str
+    category: str
+    content: str
+    score: float
+    rank: int
+
+
+class VectorSearchResponse(BaseModel):
+    query: str
+    results: list[VectorSearchResult]
+
+
+class VectorDocumentResponse(BaseModel):
+    point_id: str
+    document_id: str
+    title: Optional[str] = None
+    category: Optional[str] = None
+    content: Optional[str] = None
+    payload: dict[str, Any]
+
+
+class VectorDeleteResponse(BaseModel):
+    document_id: str
+    deleted: bool
+    message: str
+
+
+class VectorCompareResponse(BaseModel):
+    query: str
+    top_k: int
+    category: Optional[str] = None
+    embedding_ms: float
+    bruteforce_ms: float
+    qdrant_ms: float
+    bruteforce_ids: list[str]
+    qdrant_ids: list[str]
+    bruteforce_scores: list[float]
+    qdrant_scores: list[float]
+    overlap_count: int
+    overlap_ids: list[str]
+    note: str
