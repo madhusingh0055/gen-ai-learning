@@ -17,22 +17,41 @@ def get_client() -> OpenAI:
     )
 
 
-def generate_response(prompt: str) -> str:
-    """Send a prompt to NVIDIA NIM and return the generated text."""
+def generate_response(
+    prompt: str,
+    system_prompt: str | None = None,
+    temperature: float = 0.3,
+    max_tokens: int = 512,
+) -> str:
+    """Send messages to NVIDIA NIM and return the generated text."""
     clean_prompt = prompt.strip()
     if not clean_prompt:
         raise ValueError("Prompt cannot be empty.")
 
+    messages: list[dict[str, str]] = []
+
+    # System message: sets the assistant's role, tone, and behavioral rules.
+    if system_prompt and system_prompt.strip():
+        messages.append({"role": "system", "content": system_prompt.strip()})
+
+    # User message: the actual question or instruction sent by the user.
+    messages.append({"role": "user", "content": clean_prompt})
+
     client = get_client()
     try:
-        # Call /chat/completions via client.post to avoid importing openai's
+        # Chat completion: sends the message list to the LLM and receives a
+        # structured reply. Using client.post avoids importing openai's
         # streaming module, which unconditionally imports jiter (blocked by
         # Windows Application Control on some systems).
         completion = client.post(
             "/chat/completions",
             body={
                 "model": NVIDIA_MODEL,
-                "messages": [{"role": "user", "content": clean_prompt}],
+                "messages": messages,
+                # Temperature: controls randomness (0.0 = focused, higher = more creative).
+                "temperature": temperature,
+                # Max tokens: caps the length of the generated response.
+                "max_tokens": max_tokens,
             },
             cast_to=ChatCompletion,
         )
@@ -41,6 +60,16 @@ def generate_response(prompt: str) -> str:
     except Exception as exc:
         raise RuntimeError(f"Failed to call NVIDIA NIM: {exc}") from exc
 
+    # Print token usage in the terminal when the API returns usage metadata.
+    if completion.usage is not None:
+        print(
+            "Token usage - "
+            f"prompt: {completion.usage.prompt_tokens}, "
+            f"completion: {completion.usage.completion_tokens}, "
+            f"total: {completion.usage.total_tokens}"
+        )
+
+    # Response extraction: read the generated text from the first choice.
     if not completion.choices or not completion.choices[0].message.content:
         raise RuntimeError("NVIDIA NIM returned an empty response.")
 

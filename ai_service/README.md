@@ -68,3 +68,12 @@ Swagger UI: http://127.0.0.1:8001/docs
 
 - `GET /health` — Returns `{"status": "ok"}`
 - `GET /hello` — Calls NVIDIA NIM and returns `{"response": "<actual generated text>"}`
+- `POST /chat` — Sends the CloudDesk system prompt and user `message` to NVIDIA NIM (`temperature=0.3`, `max_tokens=512`) and returns `{"response": "<actual generated text>"}`
+
+### Sample `curl` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/chat" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "How can you help me?"}'
+```
