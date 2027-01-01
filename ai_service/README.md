@@ -8,6 +8,7 @@ Minimal standalone FastAPI service that connects to NVIDIA NIM using its OpenAI-
 ai_service/
 ├── main.py
 ├── llm.py
+├── memory.py
 ├── config.py
 ├── .env
 ├── .env.example
@@ -68,12 +69,28 @@ Swagger UI: http://127.0.0.1:8001/docs
 
 - `GET /health` — Returns `{"status": "ok"}`
 - `GET /hello` — Calls NVIDIA NIM and returns `{"response": "<actual generated text>"}`
-- `POST /chat` — Sends the CloudDesk system prompt and user `message` to NVIDIA NIM (`temperature=0.3`, `max_tokens=512`) and returns `{"response": "<actual generated text>"}`
+- `POST /chat` — Sends the CloudDesk system prompt, prior session history (latest 10 messages), and current user `message` to NVIDIA NIM (`temperature=0.3`, `max_tokens=512`), stores both turns in memory, and returns `{"session_id": "...", "response": "..."}`
+- `GET /sessions/{session_id}/history` — Returns stored conversation history for a session
+- `DELETE /sessions/{session_id}` — Clears stored conversation history for a session
 
-### Sample `curl` Request
+> Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
+
+### Sample `curl` Requests
 
 ```bash
+# Turn 1
 curl -X POST "http://127.0.0.1:8001/chat" \
   -H "Content-Type: application/json" \
-  -d '{"message": "How can you help me?"}'
+  -d '{"session_id": "session-001", "message": "My name is Rahul."}'
+
+# Turn 2 (same session remembers prior context)
+curl -X POST "http://127.0.0.1:8001/chat" \
+  -H "Content-Type: application/json" \
+  -d '{"session_id": "session-001", "message": "What is my name?"}'
+
+# Inspect history
+curl "http://127.0.0.1:8001/sessions/session-001/history"
+
+# Clear session history
+curl -X DELETE "http://127.0.0.1:8001/sessions/session-001"
 ```

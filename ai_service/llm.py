@@ -20,21 +20,29 @@ def get_client() -> OpenAI:
 def generate_response(
     prompt: str,
     system_prompt: str | None = None,
+    history: list[dict[str, str]] | None = None,
     temperature: float = 0.3,
     max_tokens: int = 512,
 ) -> str:
-    """Send messages to NVIDIA NIM and return the generated text."""
+    """Send system prompt, prior history, and current user message to NVIDIA NIM."""
     clean_prompt = prompt.strip()
     if not clean_prompt:
         raise ValueError("Prompt cannot be empty.")
 
     messages: list[dict[str, str]] = []
 
-    # System message: sets the assistant's role, tone, and behavioral rules.
+    # System message: always kept separate and placed first so instructions are
+    # never dropped when conversation history is trimmed.
     if system_prompt and system_prompt.strip():
         messages.append({"role": "system", "content": system_prompt.strip()})
 
-    # User message: the actual question or instruction sent by the user.
+    # Previous conversation history: because LLMs are stateless between calls,
+    # re-sending prior "user" and "assistant" turns is what gives the model
+    # conversational context (at the cost of more prompt tokens per turn).
+    if history:
+        messages.extend(history)
+
+    # Current user message: the latest question or instruction from the user.
     messages.append({"role": "user", "content": clean_prompt})
 
     client = get_client()

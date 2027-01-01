@@ -1,19 +1,24 @@
-"""Minimal FastAPI service exposing /health, /hello, and /chat."""
+"""Minimal FastAPI service exposing /health, /hello, /chat, and session memory endpoints."""
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from llm import generate_response
+from memory import add_message, clear_history, get_history
 
 app = FastAPI(
     title="NVIDIA NIM AI Service",
-    description="Minimal FastAPI wrapper calling NVIDIA NIM via the OpenAI SDK.",
+    description=(
+        "Minimal FastAPI wrapper calling NVIDIA NIM via the OpenAI SDK "
+        "with simple in-memory conversation history."
+    ),
     version="1.0.0",
 )
 
 HELLO_PROMPT = "Respond with exactly: Hello World, I am your assistant."
 
 # System prompt defining the CloudDesk customer support assistant persona.
+# Kept separate from conversation history so it is always preserved.
 SYSTEM_PROMPT = (
     "You are a helpful customer support assistant for a software company called "
     "CloudDesk. Respond politely, clearly and concisely. Do not invent company "
@@ -21,16 +26,34 @@ SYSTEM_PROMPT = (
 )
 
 
+class HelloResponse(BaseModel):
+    response: str = Field(examples=["Hello World, I am your assistant."])
+
+
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, examples=["How can you help me?"])
+    session_id: str = Field(min_length=1, examples=["session-001"])
+    message: str = Field(min_length=1, examples=["My name is Rahul."])
 
 
 class ChatResponse(BaseModel):
-    response: str = Field(
-        examples=[
-            "I can help you with account, subscription, billing and technical support questions."
-        ]
-    )
+    session_id: str = Field(examples=["session-001"])
+    response: str = Field(examples=["Hello Rahul! How can I help you today?"])
+
+
+class MessageItem(BaseModel):
+    role: str
+    content: str
+
+
+class HistoryResponse(BaseModel):
+    session_id: str
+    history: list[MessageItem]
+
+
+class ClearSessionResponse(BaseModel):
+    session_id: str
+    cleared: bool
+    message: str
 
 
 @app.get("/health")
@@ -39,8 +62,8 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/hello", response_model=ChatResponse)
-def hello() -> ChatResponse:
+@app.get("/hello", response_model=HelloResponse)
+def hello() -> HelloResponse:
     """Call NVIDIA NIM and return the actual generated response."""
     try:
         text = generate_response(HELLO_PROMPT)
@@ -49,19 +72,28 @@ def hello() -> ChatResponse:
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return ChatResponse(response=text)
+    return HelloResponse(response=text)
 
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(payload: ChatRequest) -> ChatResponse:
-    """Send system and user messages to NVIDIA NIM and return the reply."""
-    if not payload.message.strip():
-        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    """Send system prompt, session history, and user message to NVIDIA NIM."""
+    session_id = payload.session_id.strip()
+    user_message = payload.message.strip()
+
+    if not session_id:
+        raise HTTPException(status_code=400, detail="session_id cannot be empty.")
+    if not user_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    # Retrieve prior messages for this session (sliding window of latest 10).
+    history = get_history(session_id)
 
     try:
-        text = generate_response(
-            prompt=payload.message,
+        reply = generate_response(
+            prompt=user_message,
             system_prompt=SYSTEM_PROMPT,
+            history=history,
             temperature=0.3,
             max_tokens=512,
         )
@@ -70,4 +102,34 @@ def chat(payload: ChatRequest) -> ChatResponse:
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return ChatResponse(response=text)
+    # Save both turns only after the LLM call succeeds so failed calls do not
+    # leave unanswered user messages in conversation history.
+    add_message(session_id, "user", user_message)
+    add_message(session_id, "assistant", reply)
+
+    return ChatResponse(session_id=session_id, response=reply)
+
+
+@app.get("/sessions/{session_id}/history", response_model=HistoryResponse)
+def session_history(session_id: str) -> HistoryResponse:
+    """Retrieve stored conversation history for a session."""
+    return HistoryResponse(
+        session_id=session_id,
+        history=[MessageItem(**msg) for msg in get_history(session_id)],
+    )
+
+
+@app.delete("/sessions/{session_id}", response_model=ClearSessionResponse)
+def delete_session(session_id: str) -> ClearSessionResponse:
+    """Clear stored conversation history for a session."""
+    cleared = clear_history(session_id)
+    message = (
+        f"Conversation history cleared for session '{session_id}'."
+        if cleared
+        else f"No conversation history found for session '{session_id}'."
+    )
+    return ClearSessionResponse(
+        session_id=session_id,
+        cleared=cleared,
+        message=message,
+    )
