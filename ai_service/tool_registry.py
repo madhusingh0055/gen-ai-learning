@@ -27,6 +27,7 @@ from tools import (
     get_customer_tickets,
     get_payment_details,
     get_payment_history,
+    get_refund_details,
 )
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
@@ -123,6 +124,24 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_refund_details",
+            "description": "Retrieve details and status of a single refund using refund ID.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "refund_id": {
+                        "type": "string",
+                        "description": "Unique refund identifier (e.g., ref_001).",
+                    }
+                },
+                "required": ["refund_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
@@ -131,6 +150,7 @@ TOOL_FUNCTIONS: dict[str, Callable[..., Any]] = {
     "get_payment_details": get_payment_details,
     "get_customer_refunds": get_customer_refunds,
     "get_customer_tickets": get_customer_tickets,
+    "get_refund_details": get_refund_details,
 }
 
 _TOOL_SCHEMAS: dict[str, dict[str, Any]] = {

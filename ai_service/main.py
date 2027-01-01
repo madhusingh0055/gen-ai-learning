@@ -3,10 +3,14 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from agent import run_agent
 from classifier import ClassificationError, classify_message
 from llm import generate_response, run_tool_chat
 from memory import add_message, clear_history, get_history
 from schemas import (
+    AgentRequest,
+    AgentResponse,
+    AgentTraceStep,
     ClassificationResult,
     ClassifyRequest,
     ToolChatRequest,
@@ -177,4 +181,33 @@ def chat_with_tools(payload: ToolChatRequest) -> ToolChatResponse:
     return ToolChatResponse(
         response=result["response"],
         tools_used=[ToolUsed(**tool) for tool in result["tools_used"]],
+    )
+
+
+@app.post("/chat/agent", response_model=AgentResponse)
+def chat_with_agent(payload: AgentRequest) -> AgentResponse:
+    """Run the bounded ReAct investigation agent using read-only backend tools."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_agent(clean_message, include_trace=payload.include_trace)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    trace = (
+        [AgentTraceStep(**step) for step in result["trace"]]
+        if payload.include_trace and "trace" in result
+        else None
+    )
+    return AgentResponse(
+        response=result["response"],
+        iterations=result["iterations"],
+        tools_used=result["tools_used"],
+        status=result["status"],
+        termination_reason=result["termination_reason"],
+        trace=trace,
     )

@@ -19,7 +19,7 @@ Key concepts for learning:
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -95,3 +95,34 @@ class ToolUsed(BaseModel):
 class ToolChatResponse(BaseModel):
     response: str
     tools_used: list[ToolUsed]
+
+
+class AgentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        min_length=1,
+        examples=[
+            "Investigate whether customer cust_001 was charged twice and whether a refund already exists."
+        ],
+    )
+    include_trace: bool = False
+
+
+class AgentTraceStep(BaseModel):
+    iteration: int
+    selected_tool: Optional[str] = None
+    tool_arguments: Optional[dict[str, Any]] = None
+    tool_status: str
+    latency_ms: Optional[float] = None
+    token_usage: Optional[dict[str, int]] = None
+    termination_reason: Optional[str] = None
+
+
+class AgentResponse(BaseModel):
+    response: str
+    iterations: int
+    tools_used: list[str]
+    status: Literal["completed", "max_iterations_reached", "max_tool_executions_reached"]
+    termination_reason: str
+    trace: Optional[list[AgentTraceStep]] = None

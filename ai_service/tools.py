@@ -104,3 +104,12 @@ def get_customer_tickets(customer_id: str) -> Any:
     except ValueError as exc:
         return {"error": str(exc)}
     return _get_json(f"/customers/{quote(clean_id, safe='')}/tickets")
+
+
+def get_refund_details(refund_id: str) -> Any:
+    """Retrieve details for a single refund (GET /refunds/{id})."""
+    try:
+        clean_id = _validate_id(refund_id, "refund_id")
+    except ValueError as exc:
+        return {"error": str(exc)}
+    return _get_json(f"/refunds/{quote(clean_id, safe='')}")

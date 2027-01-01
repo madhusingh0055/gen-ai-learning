@@ -7,6 +7,7 @@ Minimal standalone FastAPI service that connects to NVIDIA NIM using its OpenAI-
 ```text
 ai_service/
 ├── main.py
+├── agent.py
 ├── llm.py
 ├── memory.py
 ├── classifier.py
@@ -79,6 +80,7 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `DELETE /sessions/{session_id}` — Clears stored conversation history for a session
 - `POST /classify` — Classifies a single customer `message` into validated JSON (`intent`, `sub_intent`, `priority`, `sentiment`, `summary`, `requires_action`) independently of conversation memory (`temperature=0`, retries once on invalid JSON/schema)
 - `POST /chat/tools` — Native OpenAI-compatible LLM function calling connected to the Customer Support business backend (`http://127.0.0.1:8000`), single tool-execution round, supports multiple tool calls in one LLM turn
+- `POST /chat/agent` — Bounded ReAct-style autonomous investigation agent (`MAX_ITERATIONS=5`, `MAX_TOOL_EXECUTIONS=10`, duplicate call detection, timeouts, optional `include_trace`)
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -91,8 +93,33 @@ Swagger UI: http://127.0.0.1:8001/docs
 | `get_payment_details` | `GET /payments/{payment_id}` |
 | `get_customer_refunds` | `GET /customers/{customer_id}/refunds` |
 | `get_customer_tickets` | `GET /customers/{customer_id}/tickets` |
+| `get_refund_details` | `GET /refunds/{refund_id}` |
 
 > **Note:** Start the business backend (`d:\Gen AI\backend`) on port `8000` before calling `POST /chat/tools`. Its sample data uses IDs like `cust_001`–`cust_010` and `pay_001`–`pay_030` (unknown IDs like `C999` cleanly return a `404` error dict to the LLM).
+
+### Sample `POST /chat/agent` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/chat/agent" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Investigate whether customer cust_001 was charged twice and whether a refund already exists.", "include_trace": true}'
+```
+
+Example response:
+
+```json
+{
+  "response": "Customer cust_001 has two successful payments for billing period 2026-12 (pay_003 and pay_004). A pending refund (ref_001) already exists for pay_004.",
+  "iterations": 4,
+  "tools_used": [
+    "get_payment_history",
+    "get_customer_refunds",
+    "get_refund_details"
+  ],
+  "status": "completed",
+  "termination_reason": "final_answer_returned"
+}
+```
 
 ### Sample `POST /chat/tools` Request
 
