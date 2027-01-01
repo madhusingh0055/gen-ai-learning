@@ -21,6 +21,9 @@ ai_service/
 │   ├── chains.py
 │   ├── runnables.py
 │   ├── workflows.py
+│   ├── tools.py
+│   ├── agent.py
+│   ├── middleware.py
 │   └── examples.py
 ├── config.py
 ├── .env
@@ -97,6 +100,8 @@ Swagger UI: http://127.0.0.1:8001/docs
 - `POST /langchain/parallel` — Runs classification, sentiment, and summarization concurrently via `RunnableParallel`
 - `POST /langchain/route` — Classifies intent and deterministically routes to a specialized chain (`billing`, `refund`, `account`, `technical`, `general`)
 - `POST /langchain/benchmark` — Benchmarks actual sequential vs. parallel execution latency
+- `POST /langchain/tools` — Demonstrates `ChatNVIDIA.bind_tools()` with manual tool execution and `ToolMessage`
+- `POST /langchain/agent` — Runs the modern LangChain `create_agent()` (built on LangGraph internally) with limit, retry, error, and deduplication middleware
 
 > Conversation memory is stored in an in-memory Python dictionary inside a single worker, so it resets whenever the server restarts.
 
@@ -131,6 +136,14 @@ Run standalone LangChain concept examples:
 ```bash
 python -m langchain_service.examples          # offline concepts
 python -m langchain_service.examples --live   # includes live NVIDIA NIM calls
+```
+
+### Sample `POST /langchain/agent` Request
+
+```bash
+curl -X POST "http://127.0.0.1:8001/langchain/agent" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Investigate whether cust_001 was charged twice and whether a refund exists."}'
 ```
 
 ### Sample `POST /langchain/analyze` Request

@@ -5,6 +5,10 @@ from pydantic import BaseModel, Field
 
 from agent import run_agent
 from classifier import ClassificationError, classify_message
+from langchain_service.agent import (
+    run_bind_tools_chat as run_lc_bind_tools,
+    run_langchain_agent as run_lc_agent,
+)
 from langchain_service.chains import (
     run_classification as run_lc_classification,
     run_summarization as run_lc_summarization,
@@ -27,10 +31,12 @@ from schemas import (
     ClassificationResult,
     ClassifyRequest,
     ComplaintAnalysisResponse,
+    LangChainAgentResponse,
     LangChainBatchRequest,
     LangChainBatchResponse,
     LangChainMessageRequest,
     LangChainTextResponse,
+    LangChainToolsResponse,
     ParallelAnalysisResponse,
     RouteResponse,
     ToolChatRequest,
@@ -368,3 +374,41 @@ def langchain_benchmark(payload: LangChainMessageRequest) -> BenchmarkResponse:
         raise HTTPException(status_code=502, detail=f"LangChain benchmark error: {exc}") from exc
 
     return BenchmarkResponse(**result)
+
+
+@app.post("/langchain/tools", response_model=LangChainToolsResponse, tags=["LangChain"])
+def langchain_tools(payload: LangChainMessageRequest) -> LangChainToolsResponse:
+    """Demonstrate ChatNVIDIA.bind_tools() with manual tool execution."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_lc_bind_tools(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return LangChainToolsResponse(
+        response=result["response"],
+        tools_used=[ToolUsed(**t) for t in result["tools_used"]],
+        execution_time_ms=result["execution_time_ms"],
+    )
+
+
+@app.post("/langchain/agent", response_model=LangChainAgentResponse, tags=["LangChain"])
+def langchain_agent(payload: LangChainMessageRequest) -> LangChainAgentResponse:
+    """Run the modern LangChain create_agent() with execution-limit middleware."""
+    clean_message = payload.message.strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="message cannot be empty.")
+
+    try:
+        result = run_lc_agent(clean_message)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return LangChainAgentResponse(**result)

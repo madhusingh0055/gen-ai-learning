@@ -192,3 +192,18 @@ class BenchmarkResponse(BaseModel):
     sequential_intent: str
     sequential_sentiment: str
     sequential_summary_preview: str
+
+
+class LangChainToolsResponse(BaseModel):
+    response: str
+    tools_used: list[ToolUsed]
+    execution_time_ms: float
+
+
+class LangChainAgentResponse(BaseModel):
+    response: str
+    tools_used: list[str]
+    model_calls: int
+    execution_time_ms: float
+    status: Literal["completed", "max_model_calls_reached", "max_tool_calls_reached"]
+    total_tokens: Optional[int] = None

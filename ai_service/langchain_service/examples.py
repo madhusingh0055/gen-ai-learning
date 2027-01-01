@@ -27,6 +27,7 @@ from langchain_core.runnables import (
     RunnableSequence,
 )
 
+from langchain_service.agent import run_langchain_agent
 from langchain_service.chains import (
     build_classification_chain,
     build_summarization_chain,
@@ -49,6 +50,11 @@ from langchain_service.runnables import (
     attach_retry_and_fallback,
     make_runnable_config,
     normalize_lambda,
+)
+from langchain_service.tools import (
+    LANGCHAIN_TOOLS,
+    customer_details_base_tool,
+    customer_details_structured_tool,
 )
 from langchain_service.workflows import (
     build_complaint_analysis_workflow,
@@ -183,6 +189,39 @@ async def demo_advanced_runnables_offline() -> None:
     print(get_workflow_graph_text(demo_workflow))
 
 
+def demo_langchain_tools_offline() -> None:
+    """Compare @tool, StructuredTool.from_function(), and BaseTool schemas."""
+    print("\n=== 5b. LangChain Tools & Auto-Generated JSON Schemas ===")
+    for t in (
+        LANGCHAIN_TOOLS[0],
+        customer_details_structured_tool,
+        customer_details_base_tool,
+    ):
+        schema = t.args_schema.model_json_schema()
+        print(f"{t.name} ({type(t).__name__}): required={schema.get('required')}, props={list(schema.get('properties', {}).keys())}")
+
+
+def demo_agent_comparison(message: str = "Investigate whether cust_001 was charged twice and whether a refund exists.") -> None:
+    """Compare native Python agent (agent.py) vs. LangChain create_agent()."""
+    from pathlib import Path
+    import agent as native_agent
+
+    native_loc = len(Path(r"d:\Gen AI\ai_service\agent.py").read_text(encoding="utf-8").splitlines())
+    lc_loc = len(Path(r"d:\Gen AI\ai_service\langchain_service\agent.py").read_text(encoding="utf-8").splitlines())
+    mw_loc = len(Path(r"d:\Gen AI\ai_service\langchain_service\middleware.py").read_text(encoding="utf-8").splitlines())
+
+    print("\n=== Agent Comparison (Native vs. LangChain create_agent) ===")
+    print(f"Lines of code: native agent.py={native_loc}, langchain agent.py={lc_loc} (+ middleware.py={mw_loc})")
+    print("Native loop: explicit Python for-loop with manual message/tool_call tracking")
+    print("LangChain loop: create_agent() (internally built on LangGraph) + composable middleware")
+
+    if "--live" in sys.argv:
+        native_res = native_agent.run_agent(message)
+        lc_res = run_langchain_agent(message)
+        print("Native result:", {k: native_res[k] for k in ("status", "iterations", "tools_used")})
+        print("LangChain result:", {k: lc_res[k] for k in ("status", "model_calls", "tools_used", "execution_time_ms", "total_tokens")})
+
+
 def demo_live_calls() -> None:
     """Demonstrate live ChatNVIDIA calls and LCEL chains."""
     print("\n=== 6. Live ChatNVIDIA Calls ===")
@@ -220,6 +259,8 @@ if __name__ == "__main__":
     demo_prompt_templates()
     demo_output_parsers_offline()
     asyncio.run(demo_advanced_runnables_offline())
+    demo_langchain_tools_offline()
+    demo_agent_comparison()
     if "--live" in sys.argv:
         demo_live_calls()
     else:
