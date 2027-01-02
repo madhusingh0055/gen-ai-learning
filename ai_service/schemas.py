@@ -1160,3 +1160,31 @@ class MultiAgentRequest(BaseModel):
     thread_id: Optional[str] = None
     customer_id: Optional[str] = None
     architecture: str = Field(default="supervisor")
+
+
+class MCPHelloRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(default="CloudDesk", min_length=1, max_length=100, examples=["CloudDesk"])
+    transport: Literal["stdio", "streamable-http"] = "stdio"
+
+
+class MCPInvokeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tool_name: str = Field(min_length=1, examples=["get_customer_details"])
+    arguments: dict[str, Any] = Field(default_factory=dict, examples=[{"customer_id": "cust_001"}])
+    transport: Literal["stdio", "streamable-http"] = "stdio"
+    agent_id: Optional[str] = None
+
+
+class MCPChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        min_length=1,
+        examples=["Look up customer cust_001 and summarize their payment history."],
+    )
+    transport: Literal["stdio", "streamable-http"] = "stdio"
+    agent_id: Optional[str] = None
+    thread_id: Optional[str] = None

@@ -1,9 +1,28 @@
 """Minimal FastAPI service exposing /health, /hello, /chat, and session memory endpoints."""
 
 import json
+import sys
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from mcp_service.clients.http_client import (
+    DEFAULT_MCP_HTTP_URL,
+    call_http_tool,
+    check_http_health,
+    list_http_capabilities,
+)
+from mcp_service.clients.langgraph_client import run_mcp_chat
+from mcp_service.clients.stdio_client import (
+    call_stdio_tool,
+    list_stdio_capabilities,
+)
+from mcp_service.server import AGENT_MCP_ALLOWLISTS
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -265,6 +284,9 @@ from schemas import (
     LangGraphStreamRequest,
     LangGraphSubgraphRequest,
     LangGraphSupportRequest,
+    MCPChatRequest,
+    MCPHelloRequest,
+    MCPInvokeRequest,
     MultiAgentRequest,
     MultiVectorIndexRequest,
     ParallelAnalysisResponse,
@@ -3070,3 +3092,152 @@ def ma_visualize_endpoint(architecture: str) -> dict:
         return {"architecture": architecture, "mermaid": get_multi_agent_mermaid(architecture)}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/mcp-demo/hello", tags=["MCP Demo"])
+async def mcp_demo_hello_endpoint(payload: MCPHelloRequest) -> dict:
+    """FastAPI MCP-client demo calling say_hello on the CloudDesk FastMCP server."""
+    try:
+        if payload.transport == "streamable-http":
+            return await call_http_tool("say_hello", {"name": payload.name})
+        return await call_stdio_tool("say_hello", {"name": payload.name})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"MCP server call failed: {type(exc).__name__}: {exc}") from exc
+
+
+@app.get("/mcp-demo/tools", tags=["MCP Demo"])
+async def mcp_demo_tools_endpoint(
+    transport: str = "stdio",
+    agent_id: str | None = None,
+) -> dict:
+    """Discover MCP tools (optionally filtered by application-layer agent allowlist)."""
+    if transport not in ("stdio", "streamable-http"):
+        raise HTTPException(status_code=400, detail="transport must be 'stdio' or 'streamable-http'.")
+    try:
+        caps = await (list_http_capabilities() if transport == "streamable-http" else list_stdio_capabilities())
+        tools = caps["tools"]
+        if agent_id is not None:
+            allowlist = AGENT_MCP_ALLOWLISTS.get(agent_id)
+            if allowlist is None:
+                raise HTTPException(status_code=400, detail=f"Unknown agent_id '{agent_id}'.")
+            allowed = set(allowlist)
+            tools = [t for t in tools if t["name"] in allowed]
+        return {
+            "transport": caps["transport"],
+            "server_name": caps["server_name"],
+            "protocol_version": caps["protocol_version"],
+            "agent_id": agent_id,
+            "count": len(tools),
+            "tools": tools,
+            "note": "FastAPI demo client endpoint — distinct from the MCP transport endpoint (/mcp).",
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"MCP tool discovery failed: {type(exc).__name__}: {exc}") from exc
+
+
+@app.get("/mcp-demo/resources", tags=["MCP Demo"])
+async def mcp_demo_resources_endpoint(transport: str = "stdio") -> dict:
+    """List read-only MCP resources exposed by the CloudDesk FastMCP server."""
+    if transport not in ("stdio", "streamable-http"):
+        raise HTTPException(status_code=400, detail="transport must be 'stdio' or 'streamable-http'.")
+    try:
+        caps = await (list_http_capabilities() if transport == "streamable-http" else list_stdio_capabilities())
+        return {
+            "transport": caps["transport"],
+            "server_name": caps["server_name"],
+            "count": len(caps["resources"]),
+            "resources": caps["resources"],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"MCP resource discovery failed: {type(exc).__name__}: {exc}") from exc
+
+
+@app.get("/mcp-demo/prompts", tags=["MCP Demo"])
+async def mcp_demo_prompts_endpoint(transport: str = "stdio") -> dict:
+    """List reusable MCP prompt templates exposed by the CloudDesk FastMCP server."""
+    if transport not in ("stdio", "streamable-http"):
+        raise HTTPException(status_code=400, detail="transport must be 'stdio' or 'streamable-http'.")
+    try:
+        caps = await (list_http_capabilities() if transport == "streamable-http" else list_stdio_capabilities())
+        return {
+            "transport": caps["transport"],
+            "server_name": caps["server_name"],
+            "count": len(caps["prompts"]),
+            "prompts": caps["prompts"],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"MCP prompt discovery failed: {type(exc).__name__}: {exc}") from exc
+
+
+@app.post("/mcp-demo/invoke", tags=["MCP Demo"])
+async def mcp_demo_invoke_endpoint(payload: MCPInvokeRequest) -> dict:
+    """Invoke a read-only MCP tool through the FastAPI demo client (enforces agent allowlist)."""
+    if payload.agent_id is not None:
+        allowlist = AGENT_MCP_ALLOWLISTS.get(payload.agent_id)
+        if allowlist is None:
+            raise HTTPException(status_code=400, detail=f"Unknown agent_id '{payload.agent_id}'.")
+        if payload.tool_name not in allowlist:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Tool '{payload.tool_name}' is not allowed for agent '{payload.agent_id}'.",
+            )
+    try:
+        if payload.transport == "streamable-http":
+            return await call_http_tool(payload.tool_name, payload.arguments)
+        return await call_stdio_tool(payload.tool_name, payload.arguments)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"MCP tool invocation failed: {type(exc).__name__}: {exc}") from exc
+
+
+@app.post("/mcp-demo/chat", tags=["MCP Demo"])
+async def mcp_demo_chat_endpoint(payload: MCPChatRequest) -> dict:
+    """Run LangGraph + langchain-mcp-adapters + ChatNVIDIA over MCP tools."""
+    try:
+        cp = get_sqlite_checkpointer() if payload.thread_id else None
+        return await run_mcp_chat(
+            payload.message,
+            transport=payload.transport,
+            agent_id=payload.agent_id,
+            thread_id=payload.thread_id,
+            checkpointer=cp,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"MCP LangGraph chat unavailable (check NVIDIA_API_KEY and tool-calling model): {type(exc).__name__}: {exc}",
+        ) from exc
+
+
+@app.get("/mcp-demo/health", tags=["MCP Demo"])
+async def mcp_demo_health_endpoint() -> dict:
+    """Report STDIO capability probe and localhost Streamable HTTP MCP server reachability."""
+    stdio_status: dict
+    try:
+        caps = await list_stdio_capabilities()
+        stdio_status = {
+            "reachable": True,
+            "transport": "stdio",
+            "server_name": caps["server_name"],
+            "protocol_version": caps["protocol_version"],
+            "tool_count": len(caps["tools"]),
+            "resource_count": len(caps["resources"]),
+            "prompt_count": len(caps["prompts"]),
+        }
+    except Exception as exc:
+        stdio_status = {"reachable": False, "transport": "stdio", "error": f"{type(exc).__name__}: {exc}"}
+
+    http_status = await check_http_health(DEFAULT_MCP_HTTP_URL, timeout=2.0)
+    return {
+        "status": "ok" if stdio_status["reachable"] else "degraded",
+        "stdio": stdio_status,
+        "streamable_http": http_status,
+        "note": "Demo client health check — separate from the MCP transport endpoint (/mcp).",
+    }

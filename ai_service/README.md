@@ -629,3 +629,17 @@ Run offline multi-agent demos:
 ```bash
 python -m langgraph_service.multi_agent.examples
 ```
+
+### Model Context Protocol (MCP) Demo Endpoints
+
+Convenience FastAPI **MCP-client** endpoints wrapping `mcp_service/server.py` (distinct from the MCP transport endpoint `http://127.0.0.1:8002/mcp`):
+
+- `POST /mcp-demo/hello` — call `say_hello` over STDIO or Streamable HTTP
+- `GET /mcp-demo/tools` — list MCP tools (optional `?transport=stdio|streamable-http&agent_id=...`)
+- `GET /mcp-demo/resources` — list read-only MCP resources (`policy://refunds`, `policy://subscriptions`)
+- `GET /mcp-demo/prompts` — list reusable MCP prompt templates
+- `POST /mcp-demo/invoke` — invoke a read-only MCP tool (enforces `AGENT_MCP_ALLOWLISTS` when `agent_id` is passed)
+- `POST /mcp-demo/chat` — run LangGraph `StateGraph` + `langchain-mcp-adapters` + `ChatNVIDIA` (requires live `NVIDIA_API_KEY` and tool-calling model)
+- `GET /mcp-demo/health` — probe STDIO lifecycle and localhost Streamable HTTP reachability
+
+See [docs/mcp_fundamentals.md](../docs/mcp_fundamentals.md) for the complete MCP guide and Inspector instructions.
