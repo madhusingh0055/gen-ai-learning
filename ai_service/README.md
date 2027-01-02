@@ -643,3 +643,17 @@ Convenience FastAPI **MCP-client** endpoints wrapping `mcp_service/server.py` (d
 - `GET /mcp-demo/health` — probe STDIO lifecycle and localhost Streamable HTTP reachability
 
 See [docs/mcp_fundamentals.md](../docs/mcp_fundamentals.md) for the complete MCP guide and Inspector instructions.
+
+### Advanced MCP Demo Endpoints
+
+Authenticated learning/debugging endpoints wrapping `MCPGateway` (distinct from MCP transport `/mcp`):
+
+- `GET /mcp-advanced/servers` — registered logical servers + RFC 9728-style protected resource metadata
+- `GET /mcp-advanced/tools` — qualified tools across `customer`, `billing`, and `knowledge` servers
+- `POST /mcp-advanced/invoke` — bearer-token protected gateway tool call (scope, ownership, timeout, audit, tracing)
+- `POST /mcp-advanced/chat` — bearer-token protected LangGraph Supervisor + Billing/Account/Knowledge/Verification workflow
+- `POST /mcp-advanced/investigate` — bearer-token protected 5-stage read-only account investigation
+- `GET /mcp-advanced/traces/{request_id}` — bearer-token protected console trace spans, audit trail, and metrics snapshot
+- `GET /mcp-advanced/health` — gateway registry summary
+
+See [docs/advanced_mcp.md](../docs/advanced_mcp.md) for full architecture, security notes, and interview questions.

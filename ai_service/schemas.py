@@ -1188,3 +1188,30 @@ class MCPChatRequest(BaseModel):
     transport: Literal["stdio", "streamable-http"] = "stdio"
     agent_id: Optional[str] = None
     thread_id: Optional[str] = None
+
+
+class MCPAdvancedInvokeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    server_id: Optional[str] = None
+    tool_name: str = Field(min_length=1, examples=["get_payment_history"])
+    arguments: dict[str, Any] = Field(default_factory=dict, examples=[{"customer_id": "cust_001"}])
+    correlation_id: Optional[str] = None
+
+
+class MCPAdvancedChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        min_length=1,
+        examples=["I was charged twice last month. Investigate the payment and explain refund eligibility."],
+    )
+    customer_id: Optional[str] = None
+
+
+class MCPAdvancedInvestigateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    customer_id: str = Field(min_length=1, examples=["cust_001"])
+    correlation_id: Optional[str] = None
+    stage_delay_s: float = Field(default=0.0, ge=0.0, le=0.5)

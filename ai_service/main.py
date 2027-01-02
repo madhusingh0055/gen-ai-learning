@@ -5,7 +5,7 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 
 _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
@@ -23,6 +23,20 @@ from mcp_service.clients.stdio_client import (
     list_stdio_capabilities,
 )
 from mcp_service.server import AGENT_MCP_ALLOWLISTS
+from mcp_service.advanced.progress import run_customer_investigation
+from mcp_service.gateway.app import MCPGateway
+from mcp_service.langgraph_mcp_workflow import run_supervisor_mcp_workflow
+from mcp_service.observability.audit import DEFAULT_AUDIT_LOGGER
+from mcp_service.observability.metrics import DEFAULT_METRICS
+from mcp_service.observability.tracing import DEFAULT_TRACE_STORE
+from mcp_service.security.authentication import (
+    build_protected_resource_metadata,
+    extract_principal_from_header,
+)
+from mcp_service.security.authorization import AuthorizationError, authorize_tool_call
+from mcp_service.security.token_validation import AuthError
+
+_DEFAULT_MCP_GATEWAY = MCPGateway()
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -284,6 +298,9 @@ from schemas import (
     LangGraphStreamRequest,
     LangGraphSubgraphRequest,
     LangGraphSupportRequest,
+    MCPAdvancedChatRequest,
+    MCPAdvancedInvestigateRequest,
+    MCPAdvancedInvokeRequest,
     MCPChatRequest,
     MCPHelloRequest,
     MCPInvokeRequest,
@@ -3240,4 +3257,120 @@ async def mcp_demo_health_endpoint() -> dict:
         "stdio": stdio_status,
         "streamable_http": http_status,
         "note": "Demo client health check — separate from the MCP transport endpoint (/mcp).",
+    }
+
+
+def _require_mcp_principal(authorization: str | None):
+    try:
+        return extract_principal_from_header(authorization)
+    except AuthError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"error_code": exc.code, "message": exc.message},
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+@app.get("/mcp-advanced/servers", tags=["MCP Advanced"])
+def mcp_advanced_servers_endpoint() -> dict:
+    """List logical CloudDesk MCP servers registered in the application-level gateway."""
+    servers = _DEFAULT_MCP_GATEWAY.list_servers()
+    return {
+        "count": len(servers),
+        "servers": servers,
+        "protected_resource_metadata": build_protected_resource_metadata(),
+        "note": "Demonstration REST endpoint — distinct from the MCP transport endpoint (/mcp).",
+    }
+
+
+@app.get("/mcp-advanced/tools", tags=["MCP Advanced"])
+def mcp_advanced_tools_endpoint() -> dict:
+    """List qualified tools across customer, billing, and knowledge MCP servers."""
+    tools = _DEFAULT_MCP_GATEWAY.list_tools()
+    return {"count": len(tools), "tools": tools}
+
+
+@app.post("/mcp-advanced/invoke", tags=["MCP Advanced"])
+async def mcp_advanced_invoke_endpoint(
+    payload: MCPAdvancedInvokeRequest,
+    authorization: str | None = Header(default=None),
+) -> dict:
+    """Authenticated gateway tool invocation enforcing scopes, ownership, and audit logging."""
+    _require_mcp_principal(authorization)
+    res = await _DEFAULT_MCP_GATEWAY.invoke_tool(
+        payload.tool_name,
+        payload.arguments,
+        server_id=payload.server_id,
+        authorization_header=authorization,
+        correlation_id=payload.correlation_id,
+    )
+    if not res.get("ok"):
+        raise HTTPException(status_code=int(res.get("status_code", 502)), detail=res)
+    return res
+
+
+@app.post("/mcp-advanced/chat", tags=["MCP Advanced"])
+async def mcp_advanced_chat_endpoint(
+    payload: MCPAdvancedChatRequest,
+    authorization: str | None = Header(default=None),
+) -> dict:
+    """Authenticated Supervisor + Billing/Account/Knowledge/Verification LangGraph MCP flow."""
+    principal = _require_mcp_principal(authorization)
+    target_cid = payload.customer_id or principal.customer_id
+    if not target_cid:
+        raise HTTPException(status_code=400, detail="customer_id is required when token has no bound customer.")
+    if payload.customer_id and not principal.is_admin and payload.customer_id != principal.customer_id:
+        raise HTTPException(status_code=403, detail="Not authorized to investigate another customer's records.")
+    return await run_supervisor_mcp_workflow(
+        payload.message,
+        customer_id=target_cid,
+        gateway=_DEFAULT_MCP_GATEWAY,
+        principal=principal,
+    )
+
+
+@app.post("/mcp-advanced/investigate", tags=["MCP Advanced"])
+async def mcp_advanced_investigate_endpoint(
+    payload: MCPAdvancedInvestigateRequest,
+    authorization: str | None = Header(default=None),
+) -> dict:
+    """Authenticated 5-stage read-only customer account investigation."""
+    principal = _require_mcp_principal(authorization)
+    try:
+        authorize_tool_call(principal, "investigate_customer_account", {"customer_id": payload.customer_id})
+    except AuthorizationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"error_code": exc.code, "message": exc.message}) from exc
+    summary = await run_customer_investigation(
+        payload.customer_id,
+        correlation_id=payload.correlation_id,
+        stage_delay_s=payload.stage_delay_s,
+    )
+    return summary.model_dump(mode="json")
+
+
+@app.get("/mcp-advanced/traces/{request_id}", tags=["MCP Advanced"])
+def mcp_advanced_traces_endpoint(
+    request_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict:
+    """Return sanitized gateway trace spans and audit records for a request_id (auth required)."""
+    _require_mcp_principal(authorization)
+    return {
+        "request_id": request_id,
+        "spans": DEFAULT_TRACE_STORE.get(request_id),
+        "audit": DEFAULT_AUDIT_LOGGER.list_records(request_id=request_id),
+        "metrics": DEFAULT_METRICS.snapshot(),
+    }
+
+
+@app.get("/mcp-advanced/health", tags=["MCP Advanced"])
+def mcp_advanced_health_endpoint() -> dict:
+    """Report gateway registry health and local-dev metadata (no secrets exposed)."""
+    servers = _DEFAULT_MCP_GATEWAY.list_servers()
+    return {
+        "status": "ok",
+        "server_count": len(servers),
+        "servers": [s["server_id"] for s in servers],
+        "auth_mode": "bearer_jwt_local_dev_fixture",
+        "note": "Demo health endpoint — distinct from the MCP transport endpoint (/mcp).",
     }
