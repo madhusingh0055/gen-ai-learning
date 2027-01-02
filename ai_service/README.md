@@ -596,3 +596,10 @@ Run offline HITL demos:
 ```bash
 python -m langgraph_service.human_in_loop.examples
 ```
+
+### Agentic RAG with LangGraph
+
+New endpoints under `langgraph_service/agentic_rag/` (`ToolNode` + `tools_condition`, bounded retrieval planner, `EvidenceManager`, read-only retrieval + business tools, HITL write handoff):
+
+- `POST /langgraph/rag/adaptive`, `/corrective`, `/self`, `/plan`, `/agent`, `/agentic`, `/stream` (SSE), `/compare`
+- `GET /langgraph/rag/visualize/{graph_name}` (`adaptive`, `corrective`, `self_rag`, `agent`, `agentic`)

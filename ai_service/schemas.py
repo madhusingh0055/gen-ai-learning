@@ -1112,3 +1112,22 @@ class HITLResumeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     values: dict[str, Any] = Field(min_length=1, examples=[{"payment_id": "pay_004"}])
+
+
+class AgenticRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, examples=["I was charged twice. Can I get a refund?"])
+    thread_id: Optional[str] = None
+    customer_id: Optional[str] = None
+    payment_id: Optional[str] = None
+    use_llm_planner: bool = False
+
+
+class AgenticPlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, examples=["I was charged twice for my Pro subscription. Am I eligible for a refund?"])
+    customer_id: Optional[str] = None
+    payment_id: Optional[str] = None
+    use_llm: bool = False

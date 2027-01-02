@@ -37,6 +37,16 @@ from langgraph_service.advanced import (
     run_parallel_graph,
     run_subgraph,
 )
+from langgraph_service.agentic_rag import (
+    build_agentic_rag_graph,
+    create_retrieval_plan,
+    get_agentic_rag_mermaid,
+    run_adaptive_graph,
+    run_agentic_rag,
+    run_corrective_graph,
+    run_self_rag_graph,
+    run_tool_calling_agent,
+)
 from langgraph_service.human_in_loop import (
     get_approval,
     get_audit_events,
@@ -162,6 +172,8 @@ from schemas import (
     AdaptiveRagRequest,
     AdvancedRagRequest,
     AdvancedSearchRequest,
+    AgenticPlanRequest,
+    AgenticRagRequest,
     AgentRequest,
     AgentResponse,
     AgentTraceStep,
@@ -2650,3 +2662,121 @@ def langgraph_audit_endpoint(thread_id: str) -> dict:
 def langgraph_hitl_visualize_endpoint() -> dict:
     """Return Mermaid source diagram for the HITL approval workflow."""
     return {"graph_name": "hitl_approval", "mermaid": get_hitl_mermaid()}
+
+
+@app.post("/langgraph/rag/adaptive", tags=["Agentic RAG"])
+def langgraph_rag_adaptive_endpoint(payload: AgenticRagRequest) -> dict:
+    """Execute graph-based Adaptive RAG."""
+    try:
+        return run_adaptive_graph(payload.message, customer_id=payload.customer_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/rag/corrective", tags=["Agentic RAG"])
+def langgraph_rag_corrective_endpoint(payload: AgenticRagRequest) -> dict:
+    """Execute graph-based Corrective RAG."""
+    try:
+        return run_corrective_graph(payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/rag/self", tags=["Agentic RAG"])
+def langgraph_rag_self_endpoint(payload: AgenticRagRequest) -> dict:
+    """Execute Self-RAG-inspired LangGraph."""
+    try:
+        return run_self_rag_graph(payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/rag/plan", tags=["Agentic RAG"])
+def langgraph_rag_plan_endpoint(payload: AgenticPlanRequest) -> dict:
+    """Generate and validate a bounded retrieval plan."""
+    try:
+        return create_retrieval_plan(
+            payload.query,
+            customer_id=payload.customer_id,
+            payment_id=payload.payment_id,
+            use_llm=payload.use_llm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/rag/agent", tags=["Agentic RAG"])
+def langgraph_rag_agent_endpoint(payload: AgenticRagRequest) -> dict:
+    """Execute the read-only ToolNode + tools_condition retrieval agent."""
+    try:
+        return run_tool_calling_agent(payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/rag/agentic", tags=["Agentic RAG"])
+def langgraph_rag_agentic_endpoint(payload: AgenticRagRequest) -> dict:
+    """Execute the complete Agentic RAG workflow (with optional checkpointing)."""
+    try:
+        cp = get_sqlite_checkpointer() if payload.thread_id else None
+        return run_agentic_rag(
+            payload.message,
+            thread_id=payload.thread_id,
+            customer_id=payload.customer_id,
+            payment_id=payload.payment_id,
+            checkpointer=cp,
+            use_llm_planner=payload.use_llm_planner,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/langgraph/rag/stream", tags=["Agentic RAG"])
+async def langgraph_rag_stream_endpoint(payload: AgenticRagRequest, request: Request):
+    """Stream observable Agentic RAG workflow events via SSE."""
+    from langchain_core.messages import HumanMessage
+    from langgraph_service.agentic_rag.state import initial_turn_state
+
+    graph = build_agentic_rag_graph(use_llm_planner=payload.use_llm_planner)
+    init = initial_turn_state(payload.message, customer_id=payload.customer_id, payment_id=payload.payment_id)
+    init["messages"] = [HumanMessage(content=payload.message.strip())]
+
+    async def gen():
+        try:
+            async for ev in graph.astream(init, stream_mode="updates"):
+                if await request.is_disconnected():
+                    break
+                yield f"data: {json.dumps(ev, default=str)}\n\n"
+            yield 'data: {"event": "done"}\n\n'
+        except Exception as exc:
+            yield f"data: {json.dumps({'event': 'error', 'detail': str(exc)})}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.post("/langgraph/rag/compare", tags=["Agentic RAG"])
+def langgraph_rag_compare_endpoint(payload: AgenticRagRequest) -> dict:
+    """Compare adaptive, corrective, self-RAG, and full agentic LangGraph workflows."""
+    results = []
+    for name, fn in (
+        ("adaptive", lambda: run_adaptive_graph(payload.message, customer_id=payload.customer_id)),
+        ("corrective", lambda: run_corrective_graph(payload.message)),
+        ("self_rag", lambda: run_self_rag_graph(payload.message)),
+        ("agentic", lambda: run_agentic_rag(payload.message, customer_id=payload.customer_id, payment_id=payload.payment_id)),
+    ):
+        try:
+            results.append({"architecture": name, "status": "ok", "result": fn()})
+        except Exception as exc:
+            results.append({"architecture": name, "status": "error", "error": str(exc)})
+    return {"message": payload.message, "comparisons": results}
+
+
+@app.get("/langgraph/rag/visualize/{graph_name}", tags=["Agentic RAG"])
+def langgraph_rag_visualize_endpoint(graph_name: str) -> dict:
+    """Return Mermaid source for any Agentic RAG graph."""
+    try:
+        return {"graph_name": graph_name, "mermaid": get_agentic_rag_mermaid(graph_name)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
