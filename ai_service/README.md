@@ -679,3 +679,14 @@ Mounted from `context_engineering/api.py`:
 - `GET /context/budget`, `GET /context/metrics`
 
 See [docs/context_engineering.md](../docs/context_engineering.md) for full architecture, evaluation, and interview questions.
+
+### Multimodal AI Endpoints
+
+Mounted from `multimodal_service/router.py` (all endpoints require Bearer auth & customer isolation; private storage only):
+
+- `POST /multimodal/upload` (multipart/form-data, magic-byte & dimension/page/duration validation)
+- `POST /multimodal/analyze-image`, `/analyze-pdf`, `/extract-invoice`, `/analyze-statement`
+- `POST /multimodal/transcribe`, `/synthesize-speech`, `/chat`, `/search-document`
+- `GET /multimodal/files/{file_id}`
+
+See [docs/multimodal_ai.md](../docs/multimodal_ai.md) for architecture and interview questions.

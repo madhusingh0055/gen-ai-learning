@@ -3383,3 +3383,7 @@ app.include_router(build_a2a_demo_router())
 from context_engineering.api import build_context_router
 
 app.include_router(build_context_router())
+
+from multimodal_service.router import build_multimodal_router
+
+app.include_router(build_multimodal_router())

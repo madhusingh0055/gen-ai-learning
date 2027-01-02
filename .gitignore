@@ -26,5 +26,6 @@ __pycache__/
 **/langgraph_service/data/
 **/a2a_service/data/
 **/context_engineering/data/
+**/multimodal_service/private_uploads/
 .DS_Store
 Thumbs.db
