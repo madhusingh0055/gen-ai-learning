@@ -3379,3 +3379,7 @@ def mcp_advanced_health_endpoint() -> dict:
 
 
 app.include_router(build_a2a_demo_router())
+
+from context_engineering.api import build_context_router
+
+app.include_router(build_context_router())

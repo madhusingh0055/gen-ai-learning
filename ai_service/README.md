@@ -669,3 +669,13 @@ Convenience FastAPI endpoints mounted from `a2a_service/supervisor/api.py` (actu
 - `GET /a2a-demo/health` — probe Billing & Refund A2A agent reachability
 
 See [docs/a2a_fundamentals.md](../docs/a2a_fundamentals.md) for the complete A2A learning guide.
+
+### Context Engineering Endpoints
+
+Mounted from `context_engineering/api.py`:
+
+- `POST /context/count-tokens`, `/compress`, `/optimize-tool-output`, `/evaluate`
+- `POST /context/assemble`, `/summarize`, `/compact`, `/retrieve-memory` *(bearer-auth & customer-scope protected)*
+- `GET /context/budget`, `GET /context/metrics`
+
+See [docs/context_engineering.md](../docs/context_engineering.md) for full architecture, evaluation, and interview questions.
