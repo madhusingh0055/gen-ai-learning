@@ -37,6 +37,22 @@ from langgraph_service.advanced import (
     run_parallel_graph,
     run_subgraph,
 )
+from langgraph_service.multi_agent import (
+    build_default_registry,
+    build_supervisor_worker_graph,
+    execute_multi_agent,
+    get_multi_agent_mermaid,
+    run_blackboard_architecture,
+    run_collaborative_agents,
+    run_debate_architecture,
+    run_generator_critic,
+    run_handoff_architecture,
+    run_hierarchical_architecture,
+    run_orchestrator_worker,
+    run_router_architecture,
+    run_supervisor_worker,
+    run_swarm_architecture,
+)
 from langgraph_service.agent_architectures import (
     execute_architecture,
     get_architecture_mermaid,
@@ -249,6 +265,7 @@ from schemas import (
     LangGraphStreamRequest,
     LangGraphSubgraphRequest,
     LangGraphSupportRequest,
+    MultiAgentRequest,
     MultiVectorIndexRequest,
     ParallelAnalysisResponse,
     ParentChildIndexRequest,
@@ -2936,5 +2953,120 @@ def agents_visualize_endpoint(architecture: str) -> dict:
     """Return Mermaid diagram source for graph-backed agent architectures."""
     try:
         return {"architecture": architecture, "mermaid": get_architecture_mermaid(architecture)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/multi-agent/router", tags=["Multi-Agent"])
+def ma_router_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_router_architecture(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/supervisor", tags=["Multi-Agent"])
+def ma_supervisor_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_supervisor_worker(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/hierarchical", tags=["Multi-Agent"])
+def ma_hierarchical_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_hierarchical_architecture(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/handoff", tags=["Multi-Agent"])
+def ma_handoff_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_handoff_architecture(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/swarm", tags=["Multi-Agent"])
+def ma_swarm_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_swarm_architecture(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/collaborative", tags=["Multi-Agent"])
+def ma_collaborative_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_collaborative_agents(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/generator-critic", tags=["Multi-Agent"])
+def ma_gen_critic_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_generator_critic(payload.message)
+
+
+@app.post("/multi-agent/debate", tags=["Multi-Agent"])
+def ma_debate_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_debate_architecture(payload.message)
+
+
+@app.post("/multi-agent/orchestrator", tags=["Multi-Agent"])
+def ma_orchestrator_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_orchestrator_worker(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/blackboard", tags=["Multi-Agent"])
+def ma_blackboard_endpoint(payload: MultiAgentRequest) -> dict:
+    return run_blackboard_architecture(payload.message, customer_id=payload.customer_id)
+
+
+@app.post("/multi-agent/chat", tags=["Multi-Agent"])
+def ma_chat_endpoint(payload: MultiAgentRequest) -> dict:
+    try:
+        return execute_multi_agent(
+            payload.message,
+            architecture=payload.architecture,
+            customer_id=payload.customer_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/multi-agent/compare", tags=["Multi-Agent"])
+def ma_compare_endpoint(payload: MultiAgentRequest) -> dict:
+    results = []
+    for arch in ("router", "supervisor", "hierarchical", "handoff", "swarm", "collaborative", "generator_critic", "debate", "orchestrator", "blackboard"):
+        try:
+            results.append({"architecture": arch, "status": "ok", "result": execute_multi_agent(payload.message, architecture=arch, customer_id=payload.customer_id)})
+        except Exception as exc:
+            results.append({"architecture": arch, "status": "error", "error": str(exc)})
+    return {"message": payload.message, "comparisons": results}
+
+
+@app.post("/multi-agent/stream", tags=["Multi-Agent"])
+async def ma_stream_endpoint(payload: MultiAgentRequest, request: Request):
+    graph = build_supervisor_worker_graph()
+    init = {
+        "objective": payload.message,
+        "customer_id": payload.customer_id,
+        "messages": [],
+        "iteration": 0,
+        "agent_results": {},
+        "evidence_refs": [],
+        "pending_approvals": [],
+        "execution_trace": [],
+    }
+
+    async def gen():
+        try:
+            async for ev in graph.astream(init, stream_mode="updates"):
+                if await request.is_disconnected():
+                    break
+                yield f"data: {json.dumps(ev, default=str)}\n\n"
+            yield 'data: {"event": "done"}\n\n'
+        except Exception as exc:
+            yield f"data: {json.dumps({'event': 'error', 'detail': str(exc)})}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.get("/multi-agent/registry", tags=["Multi-Agent"])
+def ma_registry_endpoint() -> dict:
+    reg = build_default_registry()
+    agents = reg.list_all()
+    return {"count": len(agents), "agents": agents}
+
+
+@app.get("/multi-agent/visualize/{architecture}", tags=["Multi-Agent"])
+def ma_visualize_endpoint(architecture: str) -> dict:
+    try:
+        return {"architecture": architecture, "mermaid": get_multi_agent_mermaid(architecture)}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

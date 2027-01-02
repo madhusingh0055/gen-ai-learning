@@ -616,3 +616,16 @@ Run offline architecture demos:
 ```bash
 python -m langgraph_service.agent_architectures.examples
 ```
+
+### Multi-Agent Orchestration
+
+New endpoints under `langgraph_service/multi_agent/` (8 specialist agents, `AgentRegistry`, internal `AgentMessage` contract [not A2A], global `MultiAgentBudget`, cross-customer memory isolation, HITL write handoff, and 10 orchestration architectures):
+
+- `POST /multi-agent/{router,supervisor,hierarchical,handoff,swarm,collaborative,generator-critic,debate,orchestrator,blackboard,chat,compare,stream}`
+- `GET /multi-agent/registry` & `GET /multi-agent/visualize/{architecture}`
+
+Run offline multi-agent demos:
+
+```bash
+python -m langgraph_service.multi_agent.examples
+```

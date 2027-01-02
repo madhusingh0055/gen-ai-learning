@@ -1148,3 +1148,15 @@ class AgentArchitectureRequest(BaseModel):
     branching_factor: int = Field(default=3, ge=1, le=4)
     max_depth: int = Field(default=2, ge=1, le=3)
     beam_width: int = Field(default=2, ge=1, le=4)
+
+
+class MultiAgentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        min_length=1,
+        examples=["I was charged twice and cannot access my Pro subscription. Investigate both issues."],
+    )
+    thread_id: Optional[str] = None
+    customer_id: Optional[str] = None
+    architecture: str = Field(default="supervisor")
