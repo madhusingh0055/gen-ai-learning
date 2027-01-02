@@ -1,0 +1,26 @@
+# Background / specialist agent worker image (MCP or A2A process, non-root)
+FROM python:3.12-slim AS worker
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN groupadd --system clouddesk && useradd --system --gid clouddesk --home /app clouddesk
+
+WORKDIR /app
+
+COPY ai_service/requirements.txt ./ai_service/requirements.txt
+RUN python -m pip install --upgrade pip \
+    && python -m pip install -r ./ai_service/requirements.txt
+
+COPY mcp_service/ ./mcp_service/
+COPY a2a_service/ ./a2a_service/
+COPY security/ ./security/
+COPY docs/customer_support/ ./docs/customer_support/
+
+RUN chown -R clouddesk:clouddesk /app
+USER clouddesk
+
+STOPSIGNAL SIGTERM
+# Override CMD in Compose / Kubernetes for specific MCP or A2A specialist servers
+CMD ["python", "-m", "a2a_service.billing.server"]

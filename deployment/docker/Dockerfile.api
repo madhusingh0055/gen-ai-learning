@@ -1,0 +1,40 @@
+# Production-oriented FastAPI image (pip only, non-root, no .env baked in)
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Minimal OS utilities for healthchecks / debugging without build bloat
+RUN groupadd --system clouddesk && useradd --system --gid clouddesk --home /app clouddesk
+
+WORKDIR /app
+
+COPY ai_service/requirements.txt ./ai_service/requirements.txt
+COPY backend/requirements.txt ./backend/requirements.txt
+
+RUN python -m pip install --upgrade pip \
+    && python -m pip install -r ./backend/requirements.txt -r ./ai_service/requirements.txt
+
+COPY backend/ ./backend/
+COPY ai_service/ ./ai_service/
+COPY mcp_service/ ./mcp_service/
+COPY a2a_service/ ./a2a_service/
+COPY context_engineering/ ./context_engineering/
+COPY multimodal_service/ ./multimodal_service/
+COPY fine_tuning/ ./fine_tuning/
+COPY evaluation/ ./evaluation/
+COPY security/ ./security/
+COPY docs/ ./docs/
+
+RUN chown -R clouddesk:clouddesk /app
+USER clouddesk
+
+WORKDIR /app/ai_service
+EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)" || exit 1
+
+STOPSIGNAL SIGTERM
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]

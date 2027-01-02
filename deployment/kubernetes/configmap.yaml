@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clouddesk-config
+  namespace: clouddesk
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+  BUSINESS_API_URL: "http://clouddesk-backend:8000"
+  A2A_BILLING_URL: "http://clouddesk-worker-billing:8101/"
+  A2A_REFUND_URL: "http://clouddesk-worker-refund:8102/"
+  REQUEST_TIMEOUT_SECONDS: "30"
+  MAX_CONCURRENCY: "10"

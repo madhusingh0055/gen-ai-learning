@@ -1,0 +1,26 @@
+# Never bake secrets, virtualenvs, local databases, or caches into images!
+.env
+**/.env
+*.pem
+*.key
+.venv/
+**/.venv/
+.git/
+.github/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+**/qdrant_data/
+**/index_store/
+**/langgraph_service/data/
+**/a2a_service/data/
+**/context_engineering/data/
+**/multimodal_service/private_uploads/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+Project1/
+fastapi-hello-world/
+session*.md

@@ -1,0 +1,79 @@
+# Local Docker Compose environment (no Kubernetes required!)
+# Usage: docker compose -f deployment/compose/compose.local.yml up --build
+
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile.api
+    working_dir: /app/backend
+    command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  ai-api:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile.api
+    env_file:
+      - path: ../../.env
+        required: false
+    environment:
+      - APP_ENV=development
+      - BUSINESS_API_URL=http://backend:8000
+      - A2A_BILLING_URL=http://a2a-billing:8101/
+      - A2A_REFUND_URL=http://a2a-refund:8102/
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  a2a-billing:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile.worker
+    command: ["python", "-m", "uvicorn", "a2a_service.billing.server:app", "--host", "0.0.0.0", "--port", "8101"]
+    environment:
+      - BUSINESS_API_URL=http://backend:8000
+    ports:
+      - "127.0.0.1:8101:8101"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  a2a-refund:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile.worker
+    command: ["python", "-m", "uvicorn", "a2a_service.refund.server:app", "--host", "0.0.0.0", "--port", "8102"]
+    environment:
+      - BUSINESS_API_URL=http://backend:8000
+    ports:
+      - "127.0.0.1:8102:8102"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: clouddesk
+      POSTGRES_USER: clouddesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only_change_me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    profiles: ["with-postgres"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clouddesk"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

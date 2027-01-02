@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clouddesk-worker-billing
+  namespace: clouddesk
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: clouddesk-worker-billing
+  template:
+    metadata:
+      labels:
+        app: clouddesk-worker-billing
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: billing-agent
+          image: ghcr.io/madhusingh0055/clouddesk-worker:latest
+          command: ["python", "-m", "uvicorn", "a2a_service.billing.server:app", "--host", "0.0.0.0", "--port", "8101"]
+          ports:
+            - containerPort: 8101
+          envFrom:
+            - configMapRef:
+                name: clouddesk-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8101
+            initialDelaySeconds: 10
+            periodSeconds: 15
