@@ -37,6 +37,20 @@ from langgraph_service.advanced import (
     run_parallel_graph,
     run_subgraph,
 )
+from langgraph_service.agent_architectures import (
+    execute_architecture,
+    get_architecture_mermaid,
+    route_architecture,
+    run_autonomous_agent,
+    run_evaluator_optimizer,
+    run_llm_compiler,
+    run_plan_execute,
+    run_react_agent,
+    run_reflection_agent,
+    run_reflexion_agent,
+    run_replanning_agent,
+    run_tree_of_thoughts,
+)
 from langgraph_service.agentic_rag import (
     build_agentic_rag_graph,
     create_retrieval_plan,
@@ -172,6 +186,7 @@ from schemas import (
     AdaptiveRagRequest,
     AdvancedRagRequest,
     AdvancedSearchRequest,
+    AgentArchitectureRequest,
     AgenticPlanRequest,
     AgenticRagRequest,
     AgentRequest,
@@ -2778,5 +2793,148 @@ def langgraph_rag_visualize_endpoint(graph_name: str) -> dict:
     """Return Mermaid source for any Agentic RAG graph."""
     try:
         return {"graph_name": graph_name, "mermaid": get_agentic_rag_mermaid(graph_name)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/agents/react", tags=["Agent Architectures"])
+def agents_react_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute ReAct ToolNode + tools_condition agent."""
+    try:
+        return run_react_agent(payload.objective, customer_id=payload.customer_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/agents/plan-execute", tags=["Agent Architectures"])
+def agents_plan_execute_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute Plan-and-Execute agent with DAG validation."""
+    try:
+        return run_plan_execute(payload.objective, customer_id=payload.customer_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/replan", tags=["Agent Architectures"])
+def agents_replan_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute dynamic replanning workflow."""
+    try:
+        return run_replanning_agent(payload.objective, customer_id=payload.customer_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/reflection", tags=["Agent Architectures"])
+def agents_reflection_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute Generate -> Critique -> Revise -> Accept reflection loop."""
+    try:
+        return run_reflection_agent(payload.objective)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/reflexion", tags=["Agent Architectures"])
+def agents_reflexion_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute Reflexion-inspired workflow using validated episodic memory."""
+    try:
+        return run_reflexion_agent(payload.objective, use_episodic_memory=payload.use_episodic_memory)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/evaluator-optimizer", tags=["Agent Architectures"])
+def agents_eval_opt_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute Evaluator-Optimizer loop with deterministic citation checks."""
+    try:
+        return run_evaluator_optimizer(payload.objective)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/compiler", tags=["Agent Architectures"])
+def agents_compiler_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute LLM Compiler-inspired dependency-aware parallel task scheduler."""
+    try:
+        return run_llm_compiler(
+            payload.objective,
+            customer_id=payload.customer_id,
+            simulated_delay_ms=payload.simulated_delay_ms,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/tree-search", tags=["Agent Architectures"])
+def agents_tree_search_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute bounded Tree of Thoughts-inspired beam search."""
+    try:
+        return run_tree_of_thoughts(
+            payload.objective,
+            branching_factor=payload.branching_factor,
+            max_depth=payload.max_depth,
+            beam_width=payload.beam_width,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/autonomous", tags=["Agent Architectures"])
+def agents_autonomous_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Execute bounded goal-oriented autonomous task agent."""
+    try:
+        return run_autonomous_agent(payload.objective, customer_id=payload.customer_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/route", tags=["Agent Architectures"])
+def agents_route_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Select the simplest reliable agent architecture for an objective."""
+    try:
+        return route_architecture(payload.objective)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/execute", tags=["Agent Architectures"])
+def agents_execute_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Route (when architecture='auto') and execute the chosen agent architecture."""
+    try:
+        return execute_architecture(
+            payload.objective,
+            architecture=payload.architecture,
+            customer_id=payload.customer_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/agents/compare", tags=["Agent Architectures"])
+def agents_compare_endpoint(payload: AgentArchitectureRequest) -> dict:
+    """Compare non-LLM-dependent advanced agent architectures on the same objective."""
+    results = []
+    for name, fn in (
+        ("replan", lambda: run_replanning_agent(payload.objective, customer_id=payload.customer_id)),
+        ("reflection", lambda: run_reflection_agent(payload.objective)),
+        ("reflexion", lambda: run_reflexion_agent(payload.objective, use_episodic_memory=payload.use_episodic_memory)),
+        ("evaluator_optimizer", lambda: run_evaluator_optimizer(payload.objective)),
+        ("compiler", lambda: run_llm_compiler(payload.objective, customer_id=payload.customer_id)),
+        ("tree_search", lambda: run_tree_of_thoughts(payload.objective)),
+        ("autonomous_task", lambda: run_autonomous_agent(payload.objective, customer_id=payload.customer_id)),
+    ):
+        try:
+            results.append({"architecture": name, "status": "ok", "result": fn()})
+        except Exception as exc:
+            results.append({"architecture": name, "status": "error", "error": str(exc)})
+    return {"objective": payload.objective, "comparisons": results}
+
+
+@app.get("/agents/visualize/{architecture}", tags=["Agent Architectures"])
+def agents_visualize_endpoint(architecture: str) -> dict:
+    """Return Mermaid diagram source for graph-backed agent architectures."""
+    try:
+        return {"architecture": architecture, "mermaid": get_architecture_mermaid(architecture)}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

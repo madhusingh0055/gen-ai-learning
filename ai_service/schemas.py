@@ -1131,3 +1131,20 @@ class AgenticPlanRequest(BaseModel):
     customer_id: Optional[str] = None
     payment_id: Optional[str] = None
     use_llm: bool = False
+
+
+class AgentArchitectureRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    objective: str = Field(
+        min_length=1,
+        examples=["Investigate my duplicate payment and determine refund eligibility"],
+    )
+    thread_id: Optional[str] = None
+    customer_id: Optional[str] = None
+    architecture: str = Field(default="auto")
+    simulated_delay_ms: float = Field(default=0.0, ge=0.0, le=200.0)
+    use_episodic_memory: bool = True
+    branching_factor: int = Field(default=3, ge=1, le=4)
+    max_depth: int = Field(default=2, ge=1, le=3)
+    beam_width: int = Field(default=2, ge=1, le=4)

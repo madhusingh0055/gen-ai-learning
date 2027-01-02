@@ -603,3 +603,16 @@ New endpoints under `langgraph_service/agentic_rag/` (`ToolNode` + `tools_condit
 
 - `POST /langgraph/rag/adaptive`, `/corrective`, `/self`, `/plan`, `/agent`, `/agentic`, `/stream` (SSE), `/compare`
 - `GET /langgraph/rag/visualize/{graph_name}` (`adaptive`, `corrective`, `self_rag`, `agent`, `agentic`)
+
+### Advanced Agent Architectures
+
+New endpoints under `langgraph_service/agent_architectures/` (ReAct, Plan-and-Execute, Replanning, Reflection, Reflexion-inspired episodic memory, Evaluator-Optimizer, LLM Compiler-inspired DAG scheduler, Tree of Thoughts beam search, bounded Autonomous Task Agent, and Architecture Router):
+
+- `POST /agents/react`, `/plan-execute`, `/replan`, `/reflection`, `/reflexion`, `/evaluator-optimizer`, `/compiler`, `/tree-search`, `/autonomous`, `/route`, `/execute`, `/compare`
+- `GET /agents/visualize/{architecture}` (`react`, `plan_execute`, `reflection`)
+
+Run offline architecture demos:
+
+```bash
+python -m langgraph_service.agent_architectures.examples
+```
