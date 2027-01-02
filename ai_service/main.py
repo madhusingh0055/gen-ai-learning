@@ -3387,3 +3387,7 @@ app.include_router(build_context_router())
 from multimodal_service.router import build_multimodal_router
 
 app.include_router(build_multimodal_router())
+
+from fine_tuning.inference.api import build_fine_tuning_router
+
+app.include_router(build_fine_tuning_router())

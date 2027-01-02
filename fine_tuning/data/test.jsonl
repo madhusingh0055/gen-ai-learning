@@ -1,0 +1,24 @@
+{"example_id":"ex_001","template_group":"bill_dup_charge","text":"My payment was deducted twice this month and I need a refund.","category":"billing","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_002","template_group":"bill_dup_charge","text":"I was charged two times for the same CloudDesk billing cycle.","category":"billing","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_003","template_group":"bill_dup_charge","text":"Double charge appeared on my card for invoice INV-854.","category":"billing","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_004","template_group":"bill_dup_charge","text":"Looks like billing ran twice for Pro, please check.","category":"billing","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_013","template_group":"ref_status_check","text":"Where is my approved refund for payment pay_54?","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_014","template_group":"ref_status_check","text":"Checking the status of my refund request submitted last week.","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_015","template_group":"ref_status_check","text":"When will the money back appear on my statement?","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_016","template_group":"ref_status_check","text":"Has refund ref_89 been processed yet?","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_033","template_group":"acc_short_informal","text":"cant login","category":"account","priority":"medium","requires_human":false,"style":"short"}
+{"example_id":"ex_034","template_group":"acc_short_informal","text":"forgot pwd","category":"account","priority":"medium","requires_human":false,"style":"short"}
+{"example_id":"ex_035","template_group":"acc_short_informal","text":"account locked pls help","category":"account","priority":"medium","requires_human":false,"style":"short"}
+{"example_id":"ex_036","template_group":"acc_short_informal","text":"2fa code not working","category":"account","priority":"medium","requires_human":false,"style":"short"}
+{"example_id":"ex_045","template_group":"tech_typo","text":"app keepz crashng on windws","category":"technical","priority":"medium","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_046","template_group":"tech_typo","text":"got err 500 screen wont load","category":"technical","priority":"medium","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_047","template_group":"tech_typo","text":"site super slw today","category":"technical","priority":"medium","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_048","template_group":"tech_typo","text":"export buttun broken","category":"technical","priority":"medium","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_057","template_group":"sub_ambiguous","text":"Thinking about changing my plan maybe next month.","category":"subscription","priority":"low","requires_human":false,"style":"ambiguous"}
+{"example_id":"ex_058","template_group":"sub_ambiguous","text":"What happens to my data if I downgrade?","category":"subscription","priority":"low","requires_human":false,"style":"ambiguous"}
+{"example_id":"ex_059","template_group":"sub_ambiguous","text":"Does Enterprise include custom SSO?","category":"subscription","priority":"low","requires_human":false,"style":"ambiguous"}
+{"example_id":"ex_060","template_group":"sub_ambiguous","text":"Tell me about annual vs monthly subscription savings.","category":"subscription","priority":"low","requires_human":false,"style":"ambiguous"}
+{"example_id":"ex_061","template_group":"gen_features","text":"What features does CloudDesk provide?","category":"general","priority":"low","requires_human":false,"style":"clear"}
+{"example_id":"ex_062","template_group":"gen_features","text":"Do you have a mobile app and REST API?","category":"general","priority":"low","requires_human":false,"style":"clear"}
+{"example_id":"ex_063","template_group":"gen_features","text":"Where can I read the CloudDesk documentation?","category":"general","priority":"low","requires_human":false,"style":"clear"}
+{"example_id":"ex_064","template_group":"gen_features","text":"What are your customer support hours?","category":"general","priority":"low","requires_human":false,"style":"clear"}

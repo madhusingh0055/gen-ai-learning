@@ -690,3 +690,12 @@ Mounted from `multimodal_service/router.py` (all endpoints require Bearer auth &
 - `GET /multimodal/files/{file_id}`
 
 See [docs/multimodal_ai.md](../docs/multimodal_ai.md) for architecture and interview questions.
+
+### Fine-Tuning Inference Endpoints
+
+Mounted from `fine_tuning/inference/api.py` (inference-only — training stays strictly offline CLI):
+
+- `POST /fine-tuning/classify`
+- `GET /fine-tuning/models`, `GET /fine-tuning/metrics`, `GET /fine-tuning/health`
+
+See [docs/fine_tuning.md](../docs/fine_tuning.md) and [fine_tuning/README.md](../fine_tuning/README.md).

@@ -1,0 +1,24 @@
+{"example_id":"ex_009","template_group":"bill_typo_urgent","text":"hey i got chrgd twce pls fix asap!!","category":"billing","priority":"high","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_010","template_group":"bill_typo_urgent","text":"billed 2x for Pro this is urgent","category":"billing","priority":"high","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_011","template_group":"bill_typo_urgent","text":"wtff why two paymnts deducted from my acnt","category":"billing","priority":"high","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_012","template_group":"bill_typo_urgent","text":"charged twice bro need help fast","category":"billing","priority":"high","requires_human":false,"style":"typo_informal"}
+{"example_id":"ex_017","template_group":"ref_request_std","text":"I want my money back for the unused period.","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_018","template_group":"ref_request_std","text":"Please help me request a refund on pay_39.","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_019","template_group":"ref_request_std","text":"Can I get a refund since I stopped using CloudDesk?","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_020","template_group":"ref_request_std","text":"How do I submit a refund request?","category":"refund","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_029","template_group":"acc_breach_security","text":"Someone unauthorized accessed my account from another country!","category":"account","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_030","template_group":"acc_breach_security","text":"I think my CloudDesk account has been hacked.","category":"account","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_031","template_group":"acc_breach_security","text":"Suspicious login alert: unknown device signed in.","category":"account","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_032","template_group":"acc_breach_security","text":"Urgent security breach on my email profile, lock account now.","category":"account","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_037","template_group":"tech_crash_urgent","text":"The application keeps crashing every time I open reports.","category":"technical","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_038","template_group":"tech_crash_urgent","text":"Production dashboard returns ERR-500 on load.","category":"technical","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_039","template_group":"tech_crash_urgent","text":"App freezes completely after the latest update.","category":"technical","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_040","template_group":"tech_crash_urgent","text":"Severe bug: saving any ticket throws an unhandled exception.","category":"technical","priority":"high","requires_human":false,"style":"clear"}
+{"example_id":"ex_053","template_group":"sub_cancel","text":"Cancel my subscription before the next renewal date.","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_054","template_group":"sub_cancel","text":"How do I pause or downgrade my CloudDesk plan?","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_055","template_group":"sub_cancel","text":"Please turn off auto-renew for my Pro plan.","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_056","template_group":"sub_cancel","text":"Stop my monthly subscription effective end of cycle.","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_065","template_group":"gen_thanks_short","text":"Thank you for your help!","category":"general","priority":"low","requires_human":false,"style":"short"}
+{"example_id":"ex_066","template_group":"gen_thanks_short","text":"Thanks, everything works great now.","category":"general","priority":"low","requires_human":false,"style":"short"}
+{"example_id":"ex_067","template_group":"gen_thanks_short","text":"Appreciate the quick response.","category":"general","priority":"low","requires_human":false,"style":"short"}
+{"example_id":"ex_068","template_group":"gen_thanks_short","text":"Hello!","category":"general","priority":"low","requires_human":false,"style":"short"}

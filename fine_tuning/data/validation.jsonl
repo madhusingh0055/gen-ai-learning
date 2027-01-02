@@ -1,0 +1,24 @@
+{"example_id":"ex_005","template_group":"bill_failed_card","text":"My payment failed even though my card is valid.","category":"billing","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_006","template_group":"bill_failed_card","text":"Card declined error while paying invoice INV-338.","category":"billing","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_007","template_group":"bill_failed_card","text":"Automatic renewal payment did not go through today.","category":"billing","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_008","template_group":"bill_failed_card","text":"Bank blocked the charge for my monthly bill.","category":"billing","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_021","template_group":"ref_dispute_human","text":"You refused my refund twice; escalate to a manager right now.","category":"refund","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_022","template_group":"ref_dispute_human","text":"I will file a chargeback if my refund ref_99 is not approved today.","category":"refund","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_023","template_group":"ref_dispute_human","text":"Legal threat: demand immediate manual refund review.","category":"refund","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_024","template_group":"ref_dispute_human","text":"Manager escalation needed for rejected refund claim.","category":"refund","priority":"high","requires_human":true,"style":"urgent"}
+{"example_id":"ex_025","template_group":"acc_password_reset","text":"I forgot my password and cannot log in.","category":"account","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_026","template_group":"acc_password_reset","text":"Reset password link is not arriving in my inbox.","category":"account","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_027","template_group":"acc_password_reset","text":"Help me recover my CloudDesk account access.","category":"account","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_028","template_group":"acc_password_reset","text":"Locked out after too many failed sign-in attempts.","category":"account","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_041","template_group":"tech_slow_export","text":"When I try exporting a large CSV report of tickets from the last ninety days, the browser spins for two minutes and times out with ERR-504.","category":"technical","priority":"medium","requires_human":false,"style":"long"}
+{"example_id":"ex_042","template_group":"tech_slow_export","text":"API webhook deliveries are delayed by fifteen minutes intermittently on our workspace.","category":"technical","priority":"medium","requires_human":false,"style":"long"}
+{"example_id":"ex_043","template_group":"tech_slow_export","text":"Search filters inside the dashboard occasionally ignore date range parameters.","category":"technical","priority":"medium","requires_human":false,"style":"long"}
+{"example_id":"ex_044","template_group":"tech_slow_export","text":"Getting ERR-401 intermittently when refreshing the session token.","category":"technical","priority":"medium","requires_human":false,"style":"long"}
+{"example_id":"ex_049","template_group":"sub_upgrade","text":"I want to upgrade my subscription to the Pro plan.","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_050","template_group":"sub_upgrade","text":"How do I switch from Basic to Enterprise?","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_051","template_group":"sub_upgrade","text":"Add five more seats to our current Team subscription.","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_052","template_group":"sub_upgrade","text":"Prorated upgrade pricing inquiry for moving to Pro.","category":"subscription","priority":"medium","requires_human":false,"style":"clear"}
+{"example_id":"ex_069","template_group":"gen_unsupported","text":"What is the weather in Mumbai today?","category":"general","priority":"low","requires_human":false,"style":"unsupported"}
+{"example_id":"ex_070","template_group":"gen_unsupported","text":"Write me a poem about rockets.","category":"general","priority":"low","requires_human":false,"style":"unsupported"}
+{"example_id":"ex_071","template_group":"gen_unsupported","text":"Who won the cricket match yesterday?","category":"general","priority":"low","requires_human":false,"style":"unsupported"}
+{"example_id":"ex_072","template_group":"gen_unsupported","text":"Can you recommend a pizza place nearby?","category":"general","priority":"low","requires_human":false,"style":"unsupported"}
