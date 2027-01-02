@@ -657,3 +657,15 @@ Authenticated learning/debugging endpoints wrapping `MCPGateway` (distinct from 
 - `GET /mcp-advanced/health` — gateway registry summary
 
 See [docs/advanced_mcp.md](../docs/advanced_mcp.md) for full architecture, security notes, and interview questions.
+
+### Agent-to-Agent (A2A) Demo Endpoints
+
+Convenience FastAPI endpoints mounted from `a2a_service/supervisor/api.py` (actual A2A protocol endpoints run independently on ports `8101` Billing and `8102` Refund):
+
+- `POST /a2a-demo/chat` — Supervisor discovers Billing & Refund Agent Cards, delegates payment investigation + refund eligibility, returns grounded synthesis
+- `GET /a2a-demo/agents` — discover allowlisted Billing and Refund Agent Cards
+- `GET /a2a-demo/tasks/{task_id}` — inspect SQLite-persisted or remote A2A task state
+- `POST /a2a-demo/tasks/{task_id}/cancel` — request cancellation of an active read-only A2A task
+- `GET /a2a-demo/health` — probe Billing & Refund A2A agent reachability
+
+See [docs/a2a_fundamentals.md](../docs/a2a_fundamentals.md) for the complete A2A learning guide.

@@ -37,6 +37,8 @@ from mcp_service.security.authorization import AuthorizationError, authorize_too
 from mcp_service.security.token_validation import AuthError
 
 _DEFAULT_MCP_GATEWAY = MCPGateway()
+
+from a2a_service.supervisor.api import build_a2a_demo_router
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -3374,3 +3376,6 @@ def mcp_advanced_health_endpoint() -> dict:
         "auth_mode": "bearer_jwt_local_dev_fixture",
         "note": "Demo health endpoint — distinct from the MCP transport endpoint (/mcp).",
     }
+
+
+app.include_router(build_a2a_demo_router())
