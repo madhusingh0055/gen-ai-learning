@@ -699,3 +699,13 @@ Mounted from `fine_tuning/inference/api.py` (inference-only — training stays s
 - `GET /fine-tuning/models`, `GET /fine-tuning/metrics`, `GET /fine-tuning/health`
 
 See [docs/fine_tuning.md](../docs/fine_tuning.md) and [fine_tuning/README.md](../fine_tuning/README.md).
+
+### AI Security & Guardrails Endpoints
+
+Mounted from `security/api.py`:
+
+- `POST /security/{check-input,check-output,authorize-tool,evaluate}` (authenticated; `/evaluate` requires `support_agent`/`admin`)
+- `GET /security/audit/{request_id}` (`admin` role required)
+- `GET /security/health`
+
+See [docs/ai_security.md](../docs/ai_security.md) for the CloudDesk threat model and red-team guide.

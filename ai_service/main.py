@@ -3391,3 +3391,7 @@ app.include_router(build_multimodal_router())
 from fine_tuning.inference.api import build_fine_tuning_router
 
 app.include_router(build_fine_tuning_router())
+
+from security.api import build_security_router
+
+app.include_router(build_security_router())
