@@ -27,5 +27,6 @@ __pycache__/
 **/a2a_service/data/
 **/context_engineering/data/
 **/multimodal_service/private_uploads/
+**/capstone/data/
 .DS_Store
 Thumbs.db
