@@ -24,3 +24,13 @@ kubectl apply -f deployment/kubernetes/worker-deployment.yaml
 kubectl apply -f deployment/kubernetes/hpa.yaml
 kubectl apply -f deployment/kubernetes/network-policy.yaml
 ```
+
+## 4. Single-Server Linux VPS Deployment & Rollback
+- Install Docker Engine + Compose plugin; enable `ufw` allowing only `22`, `80`, `443` (keep `8000`, `8001`, `8101`, `8102`, `5432`, `6379` private).
+- Terminate HTTPS via Caddy/Nginx reverse proxy; store secrets in `/etc/clouddesk/.env` (`chmod 600`).
+- Use immutable image tags (`clouddesk-api:<git-sha>`), named volumes for PostgreSQL, and `restart: unless-stopped`.
+- **Safe rollback:** Re-deploy the previous immutable image tag (`CLOUDDESK_IMAGE=clouddesk-api:<prev-sha>`), run `/health/ready` + smoke test, and **avoid destructive DB down-migrations** (use expand/contract migrations instead).
+
+## 5. Horizontal Scaling
+- API replicas remain stateless; store business records in PostgreSQL (`deployment/persistence/schema.sql`) and task/checkpoint state in shared durable storage before scaling replicas > 1.
+- Never share `backend/data/*.json` across multiple concurrent write replicas.

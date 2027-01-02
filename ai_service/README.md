@@ -691,15 +691,6 @@ Mounted from `multimodal_service/router.py` (all endpoints require Bearer auth &
 
 See [docs/multimodal_ai.md](../docs/multimodal_ai.md) for architecture and interview questions.
 
-### Fine-Tuning Inference Endpoints
-
-Mounted from `fine_tuning/inference/api.py` (inference-only — training stays strictly offline CLI):
-
-- `POST /fine-tuning/classify`
-- `GET /fine-tuning/models`, `GET /fine-tuning/metrics`, `GET /fine-tuning/health`
-
-See [docs/fine_tuning.md](../docs/fine_tuning.md) and [fine_tuning/README.md](../fine_tuning/README.md).
-
 ### AI Security & Guardrails Endpoints
 
 Mounted from `security/api.py`:
@@ -709,3 +700,13 @@ Mounted from `security/api.py`:
 - `GET /security/health`
 
 See [docs/ai_security.md](../docs/ai_security.md) for the CloudDesk threat model and red-team guide.
+
+### Operational & Deployment Endpoints
+
+Mounted from `deployment/ops_api.py`:
+
+- `GET /health/live`, `GET /health/ready`, `GET /health/startup`
+- `GET /metrics` (Prometheus text exposition format)
+- `GET /version` (no secrets exposed)
+
+See [docs/deployment.md](../docs/deployment.md), [docs/operations.md](../docs/operations.md), and [docs/disaster_recovery.md](../docs/disaster_recovery.md).
